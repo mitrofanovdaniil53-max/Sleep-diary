@@ -64,7 +64,7 @@ function sessionInterval(session: SleepIntervalLike, preferAbsolute: boolean): {
     if (Number.isFinite(start) && Number.isFinite(end) && end > start) return { start, end, span: end - start };
   }
   const elapsed = minutesBetween(session.startTime, session.endTime, session.kind);
-  if (elapsed === null || !/^\\d{4}-\\d{2}-\\d{2}$/.test(session.date)) return null;
+  if (elapsed === null || !/^\d{4}-\d{2}-\d{2}$/.test(session.date)) return null;
   const dayStart = Date.UTC(Number(session.date.slice(0, 4)), Number(session.date.slice(5, 7)) - 1, Number(session.date.slice(8, 10))) / 60_000;
   const endMinute = Number(session.endTime.slice(0, 2)) * 60 + Number(session.endTime.slice(3, 5));
   const end = dayStart + endMinute;
