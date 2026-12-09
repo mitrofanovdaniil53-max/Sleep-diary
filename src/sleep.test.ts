@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateSleepDuration, formatDuration, isSleepSession, minutesBetween, summarizeClockTimes, summarizeNightSessions } from './sleep';
+import { calculateSleepDuration, formatDuration, isSleepSession, minutesBetween, summarizeClockTimes, summarizeNightSessions, isNearDuplicateSleepSession } from './sleep';
 describe('sleep duration calculations', () => {
   it('calculates overnight interval across midnight', () => {
     expect(minutesBetween('23:30', '07:30', 'night')).toBe(480);
@@ -67,5 +67,39 @@ describe('clock-time summaries', () => {
   });
   it('returns null when no valid times exist', () => {
     expect(summarizeClockTimes(['', '24:00', '12:60'])).toBeNull();
+  });
+});
+
+describe('near-duplicate sleep detection', () => {
+  const interval = (date: string, startTime: string, endTime: string, kind: 'night' | 'nap' = 'night') => ({
+    date, startTime, endTime, kind,
+  });
+
+  it('detects records with slightly shifted boundaries across midnight', () => {
+    expect(isNearDuplicateSleepSession(
+      interval('2026-12-09', '21:51', '06:00'),
+      interval('2026-12-09', '22:01', '05:59'),
+    )).toBe(true);
+  });
+
+  it('does not classify separate sleep episodes as duplicates', () => {
+    expect(isNearDuplicateSleepSession(
+      interval('2026-12-09', '23:00', '03:00'),
+      interval('2026-12-09', '03:35', '07:00'),
+    )).toBe(false);
+  });
+
+  it('compares intervals that cross a date boundary', () => {
+    expect(isNearDuplicateSleepSession(
+      interval('2026-12-09', '23:50', '00:20'),
+      interval('2026-12-10', '23:55', '00:25'),
+    )).toBe(true);
+  });
+
+  it('does not compare night sleep with naps', () => {
+    expect(isNearDuplicateSleepSession(
+      interval('2026-12-09', '22:00', '06:00', 'night'),
+      interval('2026-12-09', '22:01', '05:59', 'nap'),
+    )).toBe(false);
   });
 });
