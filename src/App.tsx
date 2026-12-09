@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type SessionKind, type SleepSession } from './db';
 import { calculateSleepDuration, formatDuration, isSleepSession, summarizeClockTimes } from './sleep';
+import { AppleHealthImport } from './AppleHealthImport';
 
 type Section = 'overview' | 'diary' | 'insights' | 'settings';
 const today = () => {
@@ -302,6 +303,7 @@ export function App() {
             <div className="page-heading"><div><p className="eyebrow">ПРИЛОЖЕНИЕ И ДАННЫЕ</p><h1>Настройки</h1><p className="page-description">Управление данными и информация о том, как работает Sleep OS.</p></div></div>
             <section className="surface settings-group"><div className="surface-heading"><div><p className="eyebrow">РЕЗЕРВНОЕ КОПИРОВАНИЕ</p><h2>Твои данные — под твоим контролем</h2></div><span className="settings-symbol">↗</span></div><p className="settings-copy">Экспортируй записи в JSON, чтобы хранить отдельную копию. При восстановлении данные в текущем приложении будут заменены содержимым файла.</p><div className="backup-actions"><button type="button" className="button-primary" onClick={() => void exportBackup()}>Экспортировать данные</button><button type="button" className="button-secondary" onClick={() => importRef.current?.click()}>Импортировать копию</button><input ref={importRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={(event) => void importBackup(event.target.files?.[0])} /></div><p className="settings-footnote">Формат копии: JSON · Совместимость с резервными копиями Sleep OS версии 1.</p></section>
             <section className="surface settings-group"><div className="surface-heading"><div><p className="eyebrow">КОНФИДЕНЦИАЛЬНОСТЬ</p><h2>Локальное хранение</h2></div><span className="settings-symbol">◈</span></div><p className="settings-copy">Записи сохраняются в локальной базе данных приложения на этом устройстве. В текущей версии аккаунта и облачной синхронизации нет.</p><div className="notice-inline"><strong>Важно для iPhone</strong><p>Safari и приложение, добавленное на экран «Домой», могут хранить данные отдельно. Если пользуешься установленной версией, добавляй новые записи именно через неё. Для переноса используй экспорт и импорт JSON.</p></div></section>
+            <AppleHealthImport />
             <section className="surface settings-group about-group"><div><p className="eyebrow">О ПРОЕКТЕ</p><h2>Sleep OS <span className="version-pill">0.1</span></h2><p className="settings-copy">Личный дневник сна и инструмент наблюдения за привычками. Не предназначен для диагностики, лечения или замены консультации специалиста.</p></div><div className="about-meta"><span>Язык интерфейса</span><strong>Русский</strong><span>Режим данных</span><strong>Локальный</strong></div></section>
           </section>}
 
