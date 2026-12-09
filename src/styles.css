@@ -195,3 +195,20 @@
 @media(max-width:600px){
   .period-switch button{padding:0 9px}
 }
+
+.regularity-surface{margin-top:16px}
+.regularity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.regularity-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:17px 18px;border:1px solid #e4e7ec;border-radius:13px;background:#f8fafc}
+.regularity-card>span{color:#667085;font-size:10px;font-weight:650;letter-spacing:.045em}
+.regularity-card>strong{color:#101828;font-size:27px;font-weight:650;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.regularity-card>small{color:#667085;font-size:11px;line-height:1.5}
+@media(prefers-color-scheme:dark){
+  .regularity-card{border-color:#30394a;background:#151e2e}
+  .regularity-card>span,.regularity-card>small{color:#94a3b8}
+  .regularity-card>strong{color:#e2e8f0}
+}
+@media(max-width:480px){
+  .regularity-grid{gap:8px}
+  .regularity-card{padding:14px 12px}
+  .regularity-card>strong{font-size:23px}
+}

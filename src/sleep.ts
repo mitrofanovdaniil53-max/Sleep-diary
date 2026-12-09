@@ -42,3 +42,37 @@ export function isSleepSession(value: unknown): value is SleepSession {
     typeof item.createdAt === 'string' && Number.isFinite(Date.parse(item.createdAt)) &&
     typeof item.updatedAt === 'string' && Number.isFinite(Date.parse(item.updatedAt));
 }
+
+export interface ClockTimeSummary {
+  averageTime: string | null;
+  spreadMin: number;
+  count: number;
+}
+export function summarizeClockTimes(values: string[]): ClockTimeSummary | null {
+  const minutes = values.flatMap((value) => {
+    const match = /^(\d{2}):(\d{2})$/.exec(value);
+    if (!match) return [];
+    const hours = Number(match[1]);
+    const mins = Number(match[2]);
+    return hours <= 23 && mins <= 59 ? [hours * 60 + mins] : [];
+  });
+  if (minutes.length === 0) return null;
+  const radians = minutes.map((value) => (value / 1440) * Math.PI * 2);
+  const sin = radians.reduce((sum, value) => sum + Math.sin(value), 0);
+  const cos = radians.reduce((sum, value) => sum + Math.cos(value), 0);
+  const magnitude = Math.hypot(sin, cos);
+  let averageTime: string | null = null;
+  if (magnitude > 1e-6) {
+    const angle = (Math.atan2(sin, cos) + Math.PI * 2) % (Math.PI * 2);
+    const averageMinute = Math.round((angle / (Math.PI * 2)) * 1440) % 1440;
+    averageTime = String(Math.floor(averageMinute / 60)).padStart(2, '0') + ':' +
+      String(averageMinute % 60).padStart(2, '0');
+  }
+  const sorted = [...minutes].sort((a, b) => a - b);
+  let largestGap = 0;
+  for (let index = 0; index < sorted.length; index++) {
+    const next = index === sorted.length - 1 ? sorted[0] + 1440 : sorted[index + 1];
+    largestGap = Math.max(largestGap, next - sorted[index]);
+  }
+  return { averageTime, spreadMin: 1440 - largestGap, count: minutes.length };
+}

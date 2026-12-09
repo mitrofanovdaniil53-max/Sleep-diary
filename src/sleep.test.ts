@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateSleepDuration, formatDuration, isSleepSession, minutesBetween } from './sleep';
+import { calculateSleepDuration, formatDuration, isSleepSession, minutesBetween, summarizeClockTimes } from './sleep';
 describe('sleep duration calculations', () => {
   it('calculates overnight interval across midnight', () => {
     expect(minutesBetween('23:30', '07:30', 'night')).toBe(480);
@@ -25,5 +25,24 @@ describe('backup record validation', () => {
   it('rejects impossible dates and inconsistent duration values', () => {
     expect(isSleepSession({ ...valid, date:'2026-02-31' })).toBe(false);
     expect(isSleepSession({ ...valid, durationMin:480 })).toBe(false);
+  });
+});
+
+describe('clock-time summaries', () => {
+  it('averages times correctly across midnight', () => {
+    expect(summarizeClockTimes(['22:00', '23:00', '01:00'])).toEqual({
+      averageTime: '23:20', spreadMin: 180, count: 3,
+    });
+  });
+  it('returns zero spread for one valid record and ignores invalid values', () => {
+    expect(summarizeClockTimes(['invalid', '08:15', '25:00'])).toEqual({
+      averageTime: '08:15', spreadMin: 0, count: 1,
+    });
+  });
+  it('marks an ambiguous circular average as unavailable', () => {
+    expect(summarizeClockTimes(['00:00', '12:00'])?.averageTime).toBeNull();
+  });
+  it('returns null when no valid times exist', () => {
+    expect(summarizeClockTimes(['', '24:00', '12:60'])).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type SessionKind, type SleepSession } from './db';
-import { calculateSleepDuration, formatDuration, isSleepSession } from './sleep';
+import { calculateSleepDuration, formatDuration, isSleepSession, summarizeClockTimes } from './sleep';
 
 type Section = 'overview' | 'diary' | 'insights' | 'settings';
 const today = () => {
@@ -59,6 +59,14 @@ export function App() {
   const analyticsQualityMean = analyticsRated.length
     ? (analyticsRated.reduce((sum, item) => sum + (item.quality ?? 0), 0) / analyticsRated.length).toFixed(1)
     : null;
+  const bedtimeStats = useMemo(
+    () => summarizeClockTimes(analyticsNights.map((item) => item.startTime)),
+    [analyticsNights],
+  );
+  const wakeTimeStats = useMemo(
+    () => summarizeClockTimes(analyticsNights.map((item) => item.endTime)),
+    [analyticsNights],
+  );
   const latest = sessions.slice(0, 3);
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
@@ -278,6 +286,14 @@ export function App() {
                 {analyticsSeries.map((item) => <div className="bar-column" key={item.date}><div className="bar-value">{item.duration === null ? '' : (item.duration / 60).toFixed(1).replace('.', ',') + ' ч'}</div><div className="bar-track"><div className={item.duration === null ? 'bar-fill empty' : 'bar-fill'} style={{ height: item.duration === null ? '0%' : Math.max(4, Math.min(100, item.duration / 600 * 100)) + '%' }} /></div><span>{analyticsPeriod === 7 ? dateLabel(item.date, { weekday: 'short' }) : dateLabel(item.date, { day: 'numeric' })}</span></div>)}
               </div></div>}
               <p className="chart-note">Пустой столбец означает, что запись за этот день не добавлена. График не оценивает качество сна.</p>
+            </section>
+            <section className="surface regularity-surface">
+              <div className="surface-heading"><div><p className="eyebrow">РЕЖИМ</p><h2>Регулярность сна</h2></div><span className="count-pill">{analyticsNights.length} ночей</span></div>
+              <div className="regularity-grid">
+                <article className="regularity-card"><span>ЛЁГ В ПОСТЕЛЬ</span><strong>{bedtimeStats?.averageTime ?? '—'}</strong><small>{bedtimeStats ? 'Разброс: ' + formatDuration(bedtimeStats.spreadMin) : 'Недостаточно данных'}</small></article>
+                <article className="regularity-card"><span>ПРОБУЖДЕНИЕ</span><strong>{wakeTimeStats?.averageTime ?? '—'}</strong><small>{wakeTimeStats ? 'Разброс: ' + formatDuration(wakeTimeStats.spreadMin) : 'Недостаточно данных'}</small></article>
+              </div>
+              <p className="chart-note">Ориентир рассчитан по среднему времени на 24-часовом циферблате. Разброс показывает кратчайший временной интервал, в который попадают все записи периода. Это описание режима, а не медицинская оценка.</p>
             </section>
             <section className="surface interpretation-surface"><div className="info-icon">i</div><div><h3>Как читать эти данные</h3><p>Средние значения описывают только внесённые записи. Они не показывают причины изменений и не являются медицинской оценкой. Для осмысленных выводов важно регулярно фиксировать сон и собственные ощущения.</p></div></section>
           </section>}
