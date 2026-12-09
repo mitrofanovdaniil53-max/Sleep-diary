@@ -33,8 +33,21 @@ export function isSleepSession(value: unknown): value is SleepSession {
   if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== item.date) return false;
   if (typeof item.startTime !== 'string' || typeof item.endTime !== 'string') return false;
   const duration = calculateSleepDuration(item.startTime, item.endTime, item.kind, Number(item.latencyMin), Number(item.awakeMin));
-  if (!Number.isInteger(item.latencyMin) || !Number.isInteger(item.awakeMin) || duration === null) return false;
-  if (!Number.isInteger(item.durationMin) || item.durationMin !== duration) return false;
+  if (!Number.isInteger(item.latencyMin) || !Number.isInteger(item.awakeMin)) return false;
+  const hasStartAt = item.startAt !== undefined;
+  const hasEndAt = item.endAt !== undefined;
+  if (hasStartAt !== hasEndAt) return false;
+  let expectedDuration = duration;
+  if (hasStartAt && hasEndAt) {
+    if (typeof item.startAt !== 'string' || typeof item.endAt !== 'string') return false;
+    const startMs = Date.parse(item.startAt);
+    const endMs = Date.parse(item.endAt);
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return false;
+    const elapsedMin = Math.round((endMs - startMs) / 60_000);
+    if (item.latencyMin < 0 || item.awakeMin < 0 || item.latencyMin + item.awakeMin >= elapsedMin) return false;
+    expectedDuration = elapsedMin - item.latencyMin - item.awakeMin;
+  }
+  if (!Number.isInteger(item.durationMin) || expectedDuration === null || item.durationMin !== expectedDuration) return false;
   if (item.id !== undefined && (!Number.isInteger(item.id) || Number(item.id) < 1)) return false;
   if (item.quality !== null && (!Number.isInteger(item.quality) || Number(item.quality) < 1 || Number(item.quality) > 5)) return false;
   if (item.rested !== null && (!Number.isInteger(item.rested) || Number(item.rested) < 1 || Number(item.rested) > 5)) return false;
@@ -43,6 +56,20 @@ export function isSleepSession(value: unknown): value is SleepSession {
     typeof item.updatedAt === 'string' && Number.isFinite(Date.parse(item.updatedAt));
 }
 
+
+function sessionInterval(session: SleepIntervalLike, preferAbsolute: boolean): { start: number; end: number; span: number } | null {
+  if (preferAbsolute && session.startAt && session.endAt) {
+    const start = Date.parse(session.startAt) / 60_000;
+    const end = Date.parse(session.endAt) / 60_000;
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start) return { start, end, span: end - start };
+  }
+  const elapsed = minutesBetween(session.startTime, session.endTime, session.kind);
+  if (elapsed === null || !/^\\d{4}-\\d{2}-\\d{2}$/.test(session.date)) return null;
+  const dayStart = Date.UTC(Number(session.date.slice(0, 4)), Number(session.date.slice(5, 7)) - 1, Number(session.date.slice(8, 10))) / 60_000;
+  const endMinute = Number(session.endTime.slice(0, 2)) * 60 + Number(session.endTime.slice(3, 5));
+  const end = dayStart + endMinute;
+  return { start: end - elapsed, end, span: elapsed };
+}
 
 export interface DailyNightSummary {
   date: string;
@@ -65,13 +92,9 @@ export function summarizeNightSessions(sessions: SleepSession[]): DailyNightSumm
 
   const summaries: DailyNightSummary[] = [];
   for (const [date, group] of groups) {
-    const dayStart = Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 60_000;
     const intervals = group.flatMap((session) => {
-      const elapsed = minutesBetween(session.startTime, session.endTime, 'night');
-      if (elapsed === null) return [];
-      const endMinute = Number(session.endTime.slice(0, 2)) * 60 + Number(session.endTime.slice(3, 5));
-      const end = dayStart + endMinute;
-      return [{ session, start: end - elapsed, end, span: elapsed }];
+      const interval = sessionInterval(session, true);
+      return interval ? [{ session, ...interval }] : [];
     }).sort((a, b) => a.start - b.start);
 
     const unique: typeof intervals = [];
@@ -85,16 +108,12 @@ export function summarizeNightSessions(sessions: SleepSession[]): DailyNightSumm
     }
     if (unique.length === 0) continue;
 
-    const firstStart = Math.min(...unique.map((item) => item.start));
-    const lastEnd = Math.max(...unique.map((item) => item.end));
-    const clock = (absoluteMinute: number) => {
-      const minute = ((absoluteMinute % 1440) + 1440) % 1440;
-      return String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
-    };
+    const firstInterval = unique.reduce((earliest, item) => item.start < earliest.start ? item : earliest, unique[0]);
+    const lastInterval = unique.reduce((latest, item) => item.end > latest.end ? item : latest, unique[0]);
     summaries.push({
       date,
-      startTime: clock(firstStart),
-      endTime: clock(lastEnd),
+      startTime: firstInterval.session.startTime,
+      endTime: lastInterval.session.endTime,
       durationMin: unique.reduce((sum, item) => sum + item.session.durationMin, 0),
       quality: group.find((item) => item.quality !== null)?.quality ?? null,
       rested: group.find((item) => item.rested !== null)?.rested ?? null,
@@ -137,7 +156,7 @@ export function summarizeClockTimes(values: string[]): ClockTimeSummary | null {
   return { averageTime, spreadMin: 1440 - largestGap, count: minutes.length };
 }
 
-export type SleepIntervalLike = Pick<SleepSession, 'date' | 'kind' | 'startTime' | 'endTime'>;
+export type SleepIntervalLike = Pick<SleepSession, 'date' | 'kind' | 'startTime' | 'endTime' | 'startAt' | 'endAt'>;
 
 /** Returns true when two records of the same kind describe substantially the same clock interval. */
 export function isNearDuplicateSleepSession(
@@ -146,20 +165,10 @@ export function isNearDuplicateSleepSession(
   overlapThreshold = 0.8,
 ): boolean {
   if (first.kind !== second.kind || overlapThreshold <= 0 || overlapThreshold > 1) return false;
-  const interval = (session: SleepIntervalLike) => {
-    const elapsed = minutesBetween(session.startTime, session.endTime, session.kind);
-    if (elapsed === null || !/^\d{4}-\d{2}-\d{2}$/.test(session.date)) return null;
-    const dayStart = Date.UTC(
-      Number(session.date.slice(0, 4)),
-      Number(session.date.slice(5, 7)) - 1,
-      Number(session.date.slice(8, 10)),
-    ) / 60_000;
-    const endMinute = Number(session.endTime.slice(0, 2)) * 60 + Number(session.endTime.slice(3, 5));
-    const end = dayStart + endMinute;
-    return { start: end - elapsed, end, duration: elapsed };
-  };
+  const useAbsolute = Boolean(first.startAt && first.endAt && second.startAt && second.endAt);
+  const interval = (session: SleepIntervalLike) => sessionInterval(session, useAbsolute);
   const a = interval(first), b = interval(second);
   if (!a || !b) return false;
   const overlap = Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
-  return overlap / Math.min(a.duration, b.duration) >= overlapThreshold;
+  return overlap / Math.min(a.span, b.span) >= overlapThreshold;
 }
