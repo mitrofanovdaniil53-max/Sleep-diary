@@ -26,6 +26,14 @@ interface ParsedAppleDate {
   time: string;
 }
 
+export interface AppleHealthParseResult {
+  sessions: AppleHealthSleepDraft[];
+  sources: string[];
+  ignoredNonSleepRecords: boolean;
+}
+
+export type AppleHealthProgress = (bytesRead: number) => void;
+
 const SLEEP_TYPE = 'HKCategoryTypeIdentifierSleepAnalysis';
 const ASLEEP_VALUES = new Set([
   'HKCategoryValueSleepAnalysisAsleep',
@@ -34,8 +42,6 @@ const ASLEEP_VALUES = new Set([
   'HKCategoryValueSleepAnalysisAsleepDeep',
   'HKCategoryValueSleepAnalysisAsleepREM',
 ]);
-// Bridge short gaps between adjacent sleep-stage records, but keep separate
-// sleep episodes apart. This is a grouping heuristic, not a medical threshold.
 const MAX_MERGE_GAP_MS = 30 * 60_000;
 const MAX_SESSION_SPAN_MS = 18 * 60 * 60_000;
 
@@ -74,24 +80,19 @@ function attributesOf(record: string): Record<string, string> {
   return attributes;
 }
 
-function readIntervals(xml: string): SleepInterval[] {
-  const intervals: SleepInterval[] = [];
-  const records = xml.matchAll(/<Record\b([^>]*)\/\s*>/g);
-  for (const match of records) {
-    const attributes = attributesOf(match[1]);
-    if (attributes.type !== SLEEP_TYPE || !ASLEEP_VALUES.has(attributes.value ?? '')) continue;
-    const start = parseAppleDate(attributes.startDate ?? '');
-    const end = parseAppleDate(attributes.endDate ?? '');
-    if (!start || !end || end.ms <= start.ms || end.ms - start.ms > MAX_SESSION_SPAN_MS) continue;
-    intervals.push({
-      sourceName: attributes.sourceName?.trim() || 'Неизвестный источник',
-      startMs: start.ms,
-      endMs: end.ms,
-      startDate: start.date + 'T' + start.time,
-      endDate: end.date + 'T' + end.time,
-    });
-  }
-  return intervals;
+function intervalFromRecord(record: string): SleepInterval | null {
+  const attributes = attributesOf(record);
+  if (attributes.type !== SLEEP_TYPE || !ASLEEP_VALUES.has(attributes.value ?? '')) return null;
+  const start = parseAppleDate(attributes.startDate ?? '');
+  const end = parseAppleDate(attributes.endDate ?? '');
+  if (!start || !end || end.ms <= start.ms || end.ms - start.ms > MAX_SESSION_SPAN_MS) return null;
+  return {
+    sourceName: attributes.sourceName?.trim() || 'Неизвестный источник',
+    startMs: start.ms,
+    endMs: end.ms,
+    startDate: start.date + 'T' + start.time,
+    endDate: end.date + 'T' + end.time,
+  };
 }
 
 function mergeBySource(intervals: SleepInterval[]): AppleHealthSleepDraft[] {
@@ -159,17 +160,7 @@ function mergeBySource(intervals: SleepInterval[]): AppleHealthSleepDraft[] {
   return drafts.sort((a, b) => b.date.localeCompare(a.date) || a.startTime.localeCompare(b.startTime));
 }
 
-export interface AppleHealthParseResult {
-  sessions: AppleHealthSleepDraft[];
-  sources: string[];
-  ignoredNonSleepRecords: boolean;
-}
-
-export function parseAppleHealthXml(xml: string): AppleHealthParseResult {
-  if (!xml.trim() || !/<HealthData\b/.test(xml) || !/<Record\b/.test(xml)) {
-    throw new Error('Файл не похож на экспорт Apple Health export.xml.');
-  }
-  const intervals = readIntervals(xml);
+function createResult(intervals: SleepInterval[]): AppleHealthParseResult {
   if (intervals.length === 0) {
     throw new Error('В файле не найдены распознанные интервалы сна. Проверь, что выбран export.xml с данными Sleep Analysis.');
   }
@@ -179,4 +170,76 @@ export function parseAppleHealthXml(xml: string): AppleHealthParseResult {
     sources: [...new Set(sessions.map((session) => session.sourceName))].sort((a, b) => a.localeCompare(b, 'ru')),
     ignoredNonSleepRecords: true,
   };
+}
+
+export function parseAppleHealthXml(xml: string): AppleHealthParseResult {
+  if (!xml.trim() || !/<HealthData\b/.test(xml) || !/<Record\b/.test(xml)) {
+    throw new Error('Файл не похож на экспорт Apple Health export.xml.');
+  }
+  const intervals: SleepInterval[] = [];
+  for (const match of xml.matchAll(/<Record\b([^>]*)\/\s*>/g)) {
+    const interval = intervalFromRecord(match[1]);
+    if (interval) intervals.push(interval);
+  }
+  return createResult(intervals);
+}
+
+/**
+ * Parses Apple Health XML incrementally. Only incomplete XML fragments and
+ * recognized sleep intervals are retained in memory; unrelated health records
+ * are discarded as the stream is read.
+ */
+export async function parseAppleHealthXmlStream(
+  stream: ReadableStream<Uint8Array>,
+  onProgress?: AppleHealthProgress,
+): Promise<AppleHealthParseResult> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  const intervals: SleepInterval[] = [];
+  let buffer = '';
+  let sawHealthData = false;
+  let sawRecord = false;
+  let bytesRead = 0;
+
+  const consume = (chunk: string) => {
+    buffer += chunk;
+    sawHealthData ||= /<HealthData\b/.test(buffer);
+    while (true) {
+      const start = buffer.indexOf('<Record');
+      if (start < 0) {
+        buffer = buffer.slice(-8);
+        return;
+      }
+      const end = buffer.indexOf('/>', start + 7);
+      if (end < 0) {
+        buffer = buffer.slice(start);
+        return;
+      }
+      sawRecord = true;
+      const interval = intervalFromRecord(buffer.slice(start + 7, end));
+      if (interval) intervals.push(interval);
+      buffer = buffer.slice(end + 2);
+    }
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytesRead += value.byteLength;
+      consume(decoder.decode(value, { stream: true }));
+      onProgress?.(bytesRead);
+    }
+    consume(decoder.decode());
+  } catch (error) {
+    await reader.cancel(error).catch(() => undefined);
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (!sawHealthData || !sawRecord) {
+    throw new Error('Файл не похож на экспорт Apple Health export.xml.');
+  }
+  return createResult(intervals);
 }
