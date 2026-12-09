@@ -314,17 +314,22 @@ export function App() {
                     <label className="field"><span>{form.kind === 'night' ? 'Лёг в постель' : 'Начало'}</span><input type="time" value={form.startTime} onChange={(event) => update('startTime', event.target.value)} required /></label>
                     <label className="field"><span>{form.kind === 'night' ? 'Проснулся' : 'Окончание'}</span><input type="time" value={form.endTime} onChange={(event) => update('endTime', event.target.value)} required /></label>
                   </div>
-                  <div className="field-row">
-                    <label className="field"><span>Засыпание, мин <em>необязательно</em></span><input type="number" min="0" max="720" value={form.latencyMin} onChange={(event) => update('latencyMin', event.target.value)} /></label>
-                    <label className="field"><span>Бодрствование ночью, мин <em>необязательно</em></span><input type="number" min="0" max="720" value={form.awakeMin} onChange={(event) => update('awakeMin', event.target.value)} /></label>
-                  </div>
-                  <p className="field-hint">Если не знаешь точные значения, оставь поля пустыми: при расчёте они будут приняты за 0 минут.</p>
                   <div className="duration-preview"><span>Расчётная длительность сна</span><strong>{previewDuration === null ? (!form.startTime || !form.endTime ? 'Укажи время' : 'Проверь время') : formatDuration(previewDuration)}</strong></div>
-                  <div className="field-row">
-                    <label className="field"><span>Качество сна</span><select value={form.quality} onChange={(event) => update('quality', event.target.value)}><option value="">Не указывать</option>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} / 5</option>)}</select></label>
-                    <label className="field"><span>Насколько выспался</span><select value={form.rested} onChange={(event) => update('rested', event.target.value)}><option value="">Не указывать</option>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} / 5</option>)}</select></label>
-                  </div>
-                  <label className="field"><span>Заметка <em>необязательно</em></span><textarea rows={3} maxLength={500} placeholder="Самочувствие, обстоятельства, что могло повлиять на сон…" value={form.note} onChange={(event) => update('note', event.target.value)} /></label>
+                  <details className="optional-fields" open={Boolean(form.latencyMin || form.awakeMin || form.quality || form.rested || form.note)}>
+                    <summary><span>Дополнительные данные</span><small>Необязательно</small></summary>
+                    <div className="optional-fields-content">
+                      <div className="field-row">
+                        <label className="field"><span>Время засыпания, мин</span><input type="number" min="0" max="720" value={form.latencyMin} onChange={(event) => update('latencyMin', event.target.value)} /></label>
+                        <label className="field"><span>Бодрствование ночью, мин</span><input type="number" min="0" max="720" value={form.awakeMin} onChange={(event) => update('awakeMin', event.target.value)} /></label>
+                      </div>
+                      <p className="field-hint">Если не знаешь точные значения, оставь поля пустыми: при расчёте они будут приняты за 0 минут.</p>
+                      <div className="field-row">
+                        <label className="field"><span>Качество сна</span><select value={form.quality} onChange={(event) => update('quality', event.target.value)}><option value="">Не указывать</option><option value="1">1 — очень низкое</option><option value="2">2 — низкое</option><option value="3">3 — среднее</option><option value="4">4 — хорошее</option><option value="5">5 — очень хорошее</option></select></label>
+                        <label className="field"><span>Насколько выспался</span><select value={form.rested} onChange={(event) => update('rested', event.target.value)}><option value="">Не указывать</option><option value="1">1 — совсем нет</option><option value="2">2 — скорее нет</option><option value="3">3 — частично</option><option value="4">4 — в основном да</option><option value="5">5 — полностью</option></select></label>
+                      </div>
+                      <label className="field"><span>Заметка</span><textarea rows={3} maxLength={500} placeholder="Самочувствие, обстоятельства, что могло повлиять на сон…" value={form.note} onChange={(event) => update('note', event.target.value)} /></label>
+                    </div>
+                  </details>
                   {formError && <p className="form-error" role="alert">{formError}</p>}
                   <div className="form-actions"><button className="button-primary" type="submit">{editingId === null ? 'Сохранить запись' : 'Сохранить изменения'} <span>→</span></button>{editingId !== null && <button className="button-quiet" type="button" onClick={resetForm}>Отмена</button>}</div>
                 </form>
