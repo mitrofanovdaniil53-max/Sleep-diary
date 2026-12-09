@@ -148,7 +148,7 @@ export function isNearDuplicateSleepSession(
   if (first.kind !== second.kind || overlapThreshold <= 0 || overlapThreshold > 1) return false;
   const interval = (session: SleepIntervalLike) => {
     const elapsed = minutesBetween(session.startTime, session.endTime, session.kind);
-    if (elapsed === null || !/^\\d{4}-\\d{2}-\\d{2}$/.test(session.date)) return null;
+    if (elapsed === null || !/^\d{4}-\d{2}-\d{2}$/.test(session.date)) return null;
     const dayStart = Date.UTC(
       Number(session.date.slice(0, 4)),
       Number(session.date.slice(5, 7)) - 1,
