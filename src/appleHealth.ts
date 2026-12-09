@@ -34,7 +34,9 @@ const ASLEEP_VALUES = new Set([
   'HKCategoryValueSleepAnalysisAsleepDeep',
   'HKCategoryValueSleepAnalysisAsleepREM',
 ]);
-const MAX_MERGE_GAP_MS = 90 * 60_000;
+// Bridge short gaps between adjacent sleep-stage records, but keep separate
+// sleep episodes apart. This is a grouping heuristic, not a medical threshold.
+const MAX_MERGE_GAP_MS = 30 * 60_000;
 const MAX_SESSION_SPAN_MS = 18 * 60 * 60_000;
 
 function decodeXmlAttribute(value: string): string {
