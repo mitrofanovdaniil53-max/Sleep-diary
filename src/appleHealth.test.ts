@@ -25,6 +25,26 @@ describe('Apple Health XML import', () => {
       durationMin: 450,
       awakeMin: 30,
       latencyMin: 0,
+      startAt:'2026-12-07T20:00:00.000Z',
+      endAt:'2026-12-08T04:00:00.000Z',
+    });
+  });
+
+  it('preserves actual elapsed time when the local clock jumps forward', () => {
+    const input = `<HealthData><Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-03-29 01:30:00 +0100" endDate="2026-03-29 08:00:00 +0200" value="HKCategoryValueSleepAnalysisAsleep"/></HealthData>`;
+    const result = parseAppleHealthXml(input);
+    expect(result.sessions[0]).toMatchObject({
+      date:'2026-03-29', startTime:'01:30', endTime:'08:00', durationMin:330, awakeMin:0,
+      startAt:'2026-03-29T00:30:00.000Z', endAt:'2026-03-29T06:00:00.000Z',
+    });
+  });
+
+  it('preserves actual elapsed time when the local clock moves backward', () => {
+    const input = `<HealthData><Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-10-25 01:30:00 +0200" endDate="2026-10-25 08:00:00 +0100" value="HKCategoryValueSleepAnalysisAsleep"/></HealthData>`;
+    const result = parseAppleHealthXml(input);
+    expect(result.sessions[0]).toMatchObject({
+      date:'2026-10-25', startTime:'01:30', endTime:'08:00', durationMin:450, awakeMin:0,
+      startAt:'2026-10-24T23:30:00.000Z', endAt:'2026-10-25T07:00:00.000Z',
     });
   });
 
