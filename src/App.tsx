@@ -201,9 +201,9 @@ export function App() {
   }
   async function restoreBackup() {
     if (!pendingBackup) return;
-    const currentCount = await db.sessions.count();
-    if (!window.confirm('Заменить все текущие ' + currentCount + ' записей данными из выбранной копии (' + pendingBackup.sessions.length + ')? Текущий дневник будет полностью заменён. Это действие нельзя отменить.')) return;
     try {
+      const currentCount = await db.sessions.count();
+      if (!window.confirm('Заменить все текущие ' + currentCount + ' записей данными из выбранной копии (' + pendingBackup.sessions.length + ')? Текущий дневник будет полностью заменён. Это действие нельзя отменить.')) return;
       await db.transaction('rw', db.sessions, async () => {
         await db.sessions.clear();
         if (pendingBackup.sessions.length > 0) await db.sessions.bulkAdd(pendingBackup.sessions);
