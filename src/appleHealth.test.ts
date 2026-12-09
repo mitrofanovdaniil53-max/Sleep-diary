@@ -35,6 +35,19 @@ describe('Apple Health XML import', () => {
     });
   });
 
+  it('splits separate sleep episodes when the gap exceeds 30 minutes', () => {
+    const input = `<HealthData>
+      <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-04-16 15:51:00 +0300" endDate="2026-04-16 16:20:00 +0300" value="HKCategoryValueSleepAnalysisAsleepCore"/>
+      <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-04-16 17:03:00 +0300" endDate="2026-04-16 17:30:00 +0300" value="HKCategoryValueSleepAnalysisAsleepREM"/>
+    </HealthData>`;
+    const result = parseAppleHealthXml(input);
+    expect(result.sessions).toHaveLength(2);
+    expect(result.sessions.map((item) => [item.startTime, item.endTime])).toEqual([
+      ['15:51', '16:20'],
+      ['17:03', '17:30'],
+    ]);
+  });
+
   it('ignores awake, in-bed, and non-sleep records', () => {
     const result = parseAppleHealthXml(xml);
     expect(result.sessions.some((item) => item.startTime === '03:00')).toBe(false);
