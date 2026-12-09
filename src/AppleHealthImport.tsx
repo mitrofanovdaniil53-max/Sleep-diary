@@ -1,7 +1,7 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
 import { db, type SleepSession } from './db';
 import { parseAppleHealthXmlStream, type AppleHealthSleepDraft } from './appleHealth';
-import { formatDuration } from './sleep';
+import { formatDuration, isNearDuplicateSleepSession } from './sleep';
 
 interface ImportPreview {
   sessions: AppleHealthSleepDraft[];
@@ -29,13 +29,13 @@ export function AppleHealthImport() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [readingFile, setReadingFile] = useState(false);
-  const [progress, setProgress] = useState<ImportProgress | null>(null);
+  const [progress, setProgress] = useState<ImportProgress | null>(null);\n  const [existingSessions, setExistingSessions] = useState<SleepSession[]>([]);
 
   const selectedSessions = useMemo(
     () => preview?.sessions.filter((item) => item.sourceName === source) ?? [],
     [preview, source],
   );
-  const progressPercent = progress
+  const previewDuplicateCount = useMemo(() => {\n    const candidates: Array<Pick<SleepSession, 'date' | 'kind' | 'startTime' | 'endTime'>> = [...existingSessions];\n    let duplicates = 0;\n    for (const item of selectedSessions) {\n      if (candidates.some((candidate) => isNearDuplicateSleepSession(item, candidate))) duplicates++;\n      else candidates.push(item);\n    }\n    return duplicates;\n  }, [selectedSessions, existingSessions]);\n  const progressPercent = progress
     ? progress.complete ? 100 : Math.min(99, Math.floor((progress.bytesRead / Math.max(progress.totalBytes, 1)) * 100))
     : 0;
 
@@ -78,18 +78,25 @@ export function AppleHealthImport() {
     setMessage('');
     try {
       const existing = await db.sessions.toArray();
-      const keys = new Set(existing.map((item) => [item.date, item.kind, item.startTime, item.endTime].join('|')));
+      const candidates: SleepSession[] = [...existing];
       const now = new Date().toISOString();
       const records: SleepSession[] = [];
-      let duplicates = 0;
+      let exactDuplicates = 0;
+      let nearDuplicates = 0;
       for (const item of selectedSessions) {
-        const key = [item.date, item.kind, item.startTime, item.endTime].join('|');
-        if (keys.has(key)) {
-          duplicates++;
+        const exact = candidates.some((candidate) =>
+          candidate.date === item.date && candidate.kind === item.kind &&
+          candidate.startTime === item.startTime && candidate.endTime === item.endTime
+        );
+        if (exact) {
+          exactDuplicates++;
           continue;
         }
-        keys.add(key);
-        records.push({
+        if (candidates.some((candidate) => isNearDuplicateSleepSession(item, candidate))) {
+          nearDuplicates++;
+          continue;
+        }
+        const record: SleepSession = {
           date: item.date,
           kind: item.kind,
           startTime: item.startTime,
@@ -102,10 +109,12 @@ export function AppleHealthImport() {
           note: item.note,
           createdAt: now,
           updatedAt: now,
-        });
+        };
+        records.push(record);
+        candidates.push(record);
       }
       if (records.length > 0) await db.transaction('rw', db.sessions, () => db.sessions.bulkAdd(records));
-      setMessage('Добавлено записей: ' + records.length + '. Пропущено совпадающих: ' + duplicates + '.');
+      setMessage('Добавлено записей: ' + records.length + '. Пропущено точных совпадений: ' + exactDuplicates + ', похожих интервалов: ' + nearDuplicates + '.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Не удалось добавить записи в дневник.');
     } finally {
@@ -163,7 +172,8 @@ export function AppleHealthImport() {
           <button className="button-primary" type="button" onClick={() => void importSelected()} disabled={busy || selectedSessions.length === 0}>
             {busy ? 'Подожди…' : 'Добавить выбранный источник в дневник'}
           </button>
-          <p className="settings-footnote">Повторные совпадающие записи пропускаются. Другие источники не объединяются, чтобы не складывать данные Apple Watch и iPhone дважды.</p>
+          <p className="settings-footnote">{previewDuplicateCount > 0 ? 'По текущему дневнику будет пропущено примерно ' + previewDuplicateCount + ' повторяющихся или почти совпадающих интервалов. Точный результат проверяется ещё раз при добавлении.' : 'Похожих интервалов в текущем дневнике не найдено.'} Совпадения проверяются по времени и типу сна; другие источники не объединяются.</p>
+          <p className="settings-footnote">Интервалы с перекрытием не менее 80% от более короткого считаются вероятным повтором. Отдельные эпизоды сна сохраняются, если перекрытие меньше.</p>
           <p className="settings-footnote">Интервалы с разрывом до 30 минут объединяются в одну запись; более длинный разрыв разделяет эпизоды. Это техническое правило может ошибаться, поэтому проверь необычно длинные или короткие записи перед импортом.</p>
         </div>
       )}
