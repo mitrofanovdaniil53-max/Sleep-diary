@@ -306,3 +306,23 @@
   .optional-fields summary{min-height:50px}
   .optional-fields-content .field-row{grid-template-columns:1fr}
 }
+
+/* Keep mobile chrome aligned with the active color scheme */
+@media(max-width:700px){
+  .mobile-header{
+    background:var(--glass);
+    border-color:var(--line);
+    box-shadow:0 4px 18px rgba(16,24,40,.05);
+  }
+  .mobile-header .brand,
+  .mobile-header .brand strong{color:var(--text)}
+  .mobile-header .local-status{color:var(--muted)}
+  .bottom-nav{
+    border-color:var(--line);
+    background:var(--glass);
+    box-shadow:0 -4px 18px rgba(16,24,40,.05);
+  }
+  .bottom-item{color:var(--muted)}
+  .bottom-item.active{background:var(--accent-soft);color:var(--accent)}
+  .local-status i{background:var(--accent)}
+}
