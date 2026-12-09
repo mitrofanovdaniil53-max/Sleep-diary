@@ -28,6 +28,7 @@ export function App() {
   const [analyticsPeriod, setAnalyticsPeriod] = useState<7 | 30>(7);
   const [archiveExpanded, setArchiveExpanded] = useState(false);
   const [form, setForm] = useState(createDefaultForm);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
   const [storageNoticeDismissed, setStorageNoticeDismissed] = useState(() => {
@@ -50,7 +51,6 @@ export function App() {
     window.addEventListener('sleep-os:request-update', handleUpdateRequest);
     return () => window.removeEventListener('sleep-os:request-update', handleUpdateRequest);
   }, [editingId, form]);
-  const [editingId, setEditingId] = useState<number | null>(null);
   const [pendingBackup, setPendingBackup] = useState<BackupPreview | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const nights = useMemo(() => sessions.filter((item) => item.kind === 'night'), [sessions]);
