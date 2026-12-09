@@ -25,12 +25,13 @@ export function App() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const nights = useMemo(() => sessions.filter((item) => item.kind === 'night'), [sessions]);
+  const currentDate = today();
   const recentNights = useMemo(() => {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - 6);
     const cutoffDate = new Date(cutoff.getTime() - cutoff.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    return nights.filter((item) => item.date >= cutoffDate);
-  }, [nights]);
+    return nights.filter((item) => item.date >= cutoffDate && item.date <= currentDate);
+  }, [nights, currentDate]);
   const average = recentNights.length ? Math.round(recentNights.reduce((sum, item) => sum + item.durationMin, 0) / recentNights.length) : null;
   const rated = recentNights.filter((item) => item.quality !== null);
   const qualityMean = rated.length ? (rated.reduce((sum, item) => sum + (item.quality ?? 0), 0) / rated.length).toFixed(1) : null;
@@ -256,7 +257,7 @@ export function App() {
             <div className="stat-grid insight-stats">
               <article className="stat-card featured"><span>СРЕДНЯЯ ДЛИТЕЛЬНОСТЬ</span><strong>{average === null ? '—' : formatDuration(average)}</strong><small>{recentNights.length} ночных записей за последние 7 дней</small></article>
               <article className="stat-card"><span>СРЕДНЕЕ КАЧЕСТВО</span><strong>{qualityMean === null ? '—' : qualityMean + ' / 5'}</strong><small>{rated.length} оценок из дневника</small></article>
-              <article className="stat-card"><span>ДНЕВНЫЕ СНЫ</span><strong>{sessions.filter((item) => item.kind === 'nap' && item.date >= recentSeven[0].date).length}</strong><small>Записей за последние 7 дней</small></article>
+              <article className="stat-card"><span>ДНЕВНЫЕ СНЫ</span><strong>{sessions.filter((item) => item.kind === 'nap' && item.date >= recentSeven[0].date && item.date <= currentDate).length}</strong><small>Записей за последние 7 дней</small></article>
             </div>
             <section className="surface chart-surface">
               <div className="surface-heading"><div><p className="eyebrow">ДЛИТЕЛЬНОСТЬ</p><h2>Ночные записи по дням</h2></div><span className="chart-legend"><i /> Сон</span></div>
