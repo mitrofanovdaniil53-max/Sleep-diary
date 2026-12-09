@@ -40,6 +40,16 @@ export function App() {
     window.addEventListener('sleep-os:update-status', handleUpdateStatus);
     return () => window.removeEventListener('sleep-os:update-status', handleUpdateStatus);
   }, []);
+  useEffect(() => {
+    const handleUpdateRequest = () => {
+      const hasUnsavedChanges = editingId !== null || form.date !== today() || form.kind !== 'night' ||
+        Boolean(form.startTime || form.endTime || form.latencyMin || form.awakeMin || form.quality || form.rested || form.note);
+      if (hasUnsavedChanges && !window.confirm('В форме есть несохранённые изменения. Если обновить приложение сейчас, они будут потеряны. Продолжить обновление?')) return;
+      window.dispatchEvent(new Event('sleep-os:apply-update'));
+    };
+    window.addEventListener('sleep-os:request-update', handleUpdateRequest);
+    return () => window.removeEventListener('sleep-os:request-update', handleUpdateRequest);
+  }, [editingId, form]);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [pendingBackup, setPendingBackup] = useState<BackupPreview | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
