@@ -343,3 +343,22 @@
 @media(prefers-color-scheme:dark){
   .analytics-coverage{border-color:var(--line);background:var(--surface)}
 }
+
+
+/* Overview: last recorded night and descriptive rhythm snapshot */
+.overview-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 0 28px}
+.overview-detail-card{display:flex;flex-direction:column;gap:12px;min-width:0;padding:18px}
+.overview-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.overview-detail-heading .eyebrow{margin:0}
+.overview-detail-value{color:var(--text);font-size:30px;font-weight:680;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.overview-detail-date{color:var(--muted);font-size:11px}
+.overview-detail-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:10px}
+.overview-detail-empty{display:grid;gap:6px;padding:8px 0}
+.overview-detail-empty strong{color:var(--text);font-size:13px}
+.overview-detail-empty span{color:var(--muted);font-size:11px;line-height:1.5}
+.overview-time-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.overview-time-pair>div{display:grid;gap:5px;min-width:0}
+.overview-time-pair span{color:var(--muted);font-size:10px}
+.overview-time-pair strong{color:var(--text);font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}
+.overview-time-pair small{color:var(--muted);font-size:10px}
+@media(max-width:700px){.overview-detail-grid{grid-template-columns:1fr;gap:10px}.overview-detail-card{padding:15px}.overview-detail-value{font-size:27px}}
