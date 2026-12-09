@@ -254,3 +254,20 @@
 .archive-toggle span{font-size:15px;line-height:1}
 @media(prefers-color-scheme:dark){.archive-toggle{border-color:#334155;background:#151e2e;color:#93c5fd}.archive-toggle:hover{background:#1d293b}}
 @media(max-width:480px){.archive-heading-actions{gap:7px}.archive-toggle{padding-inline:8px;font-size:10px}}
+
+
+/* Visible Apple Health import progress */
+.apple-import-progress{display:grid;gap:8px;max-width:520px;margin:14px 0 2px}
+.apple-import-progress-track{height:9px;overflow:hidden;border:1px solid #dbe5f4;border-radius:99px;background:#eef2f7}
+.apple-import-progress-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#5b91e8,#1557d6);transition:width .12s linear}
+.apple-import-progress-meta{display:flex;justify-content:space-between;align-items:center;gap:12px;color:#667085;font-size:10px;font-variant-numeric:tabular-nums}
+.apple-import-progress-meta strong{color:#1557d6;font-weight:650;white-space:nowrap}
+@media(prefers-color-scheme:dark){
+  .apple-import-progress-track{border-color:#334155;background:#1d293b}
+  .apple-import-progress-track span{background:linear-gradient(90deg,#60a5fa,#2563eb)}
+  .apple-import-progress-meta{color:#94a3b8}
+  .apple-import-progress-meta strong{color:#93c5fd}
+}
+@media(max-width:420px){
+  .apple-import-progress-meta{align-items:flex-start;flex-direction:column;gap:4px}
+}
