@@ -92,8 +92,10 @@ export function summarizeNightSessions(sessions: SleepSession[]): DailyNightSumm
 
   const summaries: DailyNightSummary[] = [];
   for (const [date, group] of groups) {
+    // Use one time basis for the whole date; legacy records have no stored UTC offset.
+    const useAbsolute = group.every((session) => Boolean(session.startAt && session.endAt));
     const intervals = group.flatMap((session) => {
-      const interval = sessionInterval(session, true);
+      const interval = sessionInterval(session, useAbsolute);
       return interval ? [{ session, ...interval }] : [];
     }).sort((a, b) => a.start - b.start);
 
@@ -158,7 +160,7 @@ export function summarizeClockTimes(values: string[]): ClockTimeSummary | null {
 
 export type SleepIntervalLike = Pick<SleepSession, 'date' | 'kind' | 'startTime' | 'endTime' | 'startAt' | 'endAt'>;
 
-/** Returns true when two records of the same kind describe substantially the same clock interval. */
+/** Returns true when two records of the same kind describe substantially the same sleep interval. */
 export function isNearDuplicateSleepSession(
   first: SleepIntervalLike,
   second: SleepIntervalLike,
