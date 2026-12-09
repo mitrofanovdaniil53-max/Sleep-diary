@@ -124,7 +124,8 @@ function mergeBySource(intervals: SleepInterval[]): AppleHealthSleepDraft[] {
       const durationMin = Math.min(spanMin, asleepMin);
       if (spanMin > 0 && durationMin > 0) {
         const startHour = Number(first.startDate.slice(11, 13));
-        const kind: SessionKind = startHour >= 18 || startHour < 6 ? 'night' : 'nap';
+        const crossesMidnight = first.startDate.slice(0, 10) !== last.endDate.slice(0, 10);
+        const kind: SessionKind = crossesMidnight || startHour >= 18 || startHour < 6 ? 'night' : 'nap';
         drafts.push({
           sourceName,
           date: last.endDate.slice(0, 10),
