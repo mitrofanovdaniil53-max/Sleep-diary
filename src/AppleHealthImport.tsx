@@ -136,7 +136,7 @@ export function AppleHealthImport() {
   return (
     <section className="surface settings-group apple-import-group">
       <div className="surface-heading">
-        <div><p className="eyebrow">APPLE HEALTH</p><h2>Импорт сна с Apple Watch</h2></div>
+        <div><p className="eyebrow">APPLE HEALTH</p><h2>Импорт сна из Apple Health</h2></div>
         <span className="settings-symbol">↧</span>
       </div>
       <p className="settings-copy">Выбери файл export.xml из экспорта приложения «Здоровье». Sleep OS обработает его прямо на устройстве: на сервер файл не отправляется.</p>
