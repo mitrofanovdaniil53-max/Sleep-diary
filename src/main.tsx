@@ -47,11 +47,20 @@ window.addEventListener('sleep-os:check-update', () => {
       }
       swRegistration = registration;
       await registration.update();
+      if (registration.waiting) {
+        window.dispatchEvent(new Event('sleep-os:update-ready'));
+        emitUpdateStatus('Доступно обновление. Нажми «Обновить» в уведомлении.');
+        return;
+      }
       emitUpdateStatus('Проверка завершена. Если найдена новая версия, появится уведомление с кнопкой «Обновить».');
     } catch {
       emitUpdateStatus('Не удалось проверить обновления. Проверь подключение к интернету.');
     }
   })();
+});
+
+window.addEventListener('sleep-os:apply-update', () => {
+  void updateSW(true);
 });
 
 function Root() {
@@ -71,7 +80,7 @@ function Root() {
             <strong>Доступно обновление Sleep OS</strong>
             <span>Сохрани изменения в форме, затем обнови приложение.</span>
           </div>
-          <button type="button" className="update-action" onClick={() => void updateSW(true)}>Обновить</button>
+          <button type="button" className="update-action" onClick={() => window.dispatchEvent(new Event('sleep-os:request-update'))}>Обновить</button>
           <button type="button" className="update-dismiss" aria-label="Позже" onClick={() => setUpdateReady(false)}>×</button>
         </aside>
       )}
