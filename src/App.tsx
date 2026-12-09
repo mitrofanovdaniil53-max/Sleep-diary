@@ -30,6 +30,10 @@ export function App() {
   const [form, setForm] = useState(createDefaultForm);
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
+  const [storageNoticeDismissed, setStorageNoticeDismissed] = useState(() => {
+    try { return localStorage.getItem('sleep-os-storage-notice-dismissed') === '1'; }
+    catch { return false; }
+  });
   const [updateStatus, setUpdateStatus] = useState('Новые версии проверяются автоматически. Здесь также можно запустить проверку вручную.');
   useEffect(() => {
     const handleUpdateStatus = (event: Event) => setUpdateStatus((event as CustomEvent<string>).detail);
@@ -86,6 +90,10 @@ export function App() {
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+  function dismissStorageNotice() {
+    setStorageNoticeDismissed(true);
+    try { localStorage.setItem('sleep-os-storage-notice-dismissed', '1'); } catch { /* The notice can still be dismissed for this session. */ }
   }
   function openDiary() {
     setSection('diary');
@@ -249,6 +257,11 @@ export function App() {
               <div><p className="eyebrow">СРЕДА НАБЛЮДЕНИЯ</p><h1>Обзор</h1><p className="page-description">Спокойный взгляд на твой режим сна. Данные важнее догадок.</p></div>
               <button className="button-primary" type="button" onClick={openDiary}>＋ Добавить запись</button>
             </div>
+            {sessions.length === 0 && !storageNoticeDismissed && <div className="notice-inline first-run-storage-notice" role="note">
+              <strong>Перед началом работы</strong>
+              <p>Записи хранятся только в локальной базе этого приложения. На iPhone Safari и установленная иконка Sleep OS могут хранить данные отдельно. Выбери один вариант для ежедневного использования и периодически сохраняй JSON-копию.</p>
+              <button type="button" className="text-link" onClick={dismissStorageNotice}>Понятно</button>
+            </div>}
             <div className="welcome-panel">
               <div><span className="welcome-kicker">SLEEP OS / ЛИЧНЫЙ ДНЕВНИК</span><h2>Понимать свой сон<br /><span>начинается с наблюдения.</span></h2><p>Фиксируй продолжительность, ощущения и обстоятельства. Со временем записи помогут увидеть собственные закономерности.</p></div>
               <div className="welcome-orb" aria-hidden="true"><span>SO</span></div>
