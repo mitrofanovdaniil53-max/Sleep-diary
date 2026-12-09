@@ -44,8 +44,10 @@ export function isSleepSession(value: unknown): value is SleepSession {
     const endMs = Date.parse(item.endAt);
     if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return false;
     const elapsedMin = Math.round((endMs - startMs) / 60_000);
-    if (item.latencyMin < 0 || item.awakeMin < 0 || item.latencyMin + item.awakeMin >= elapsedMin) return false;
-    expectedDuration = elapsedMin - item.latencyMin - item.awakeMin;
+    const latencyMin = Number(item.latencyMin);
+    const awakeMin = Number(item.awakeMin);
+    if (latencyMin < 0 || awakeMin < 0 || latencyMin + awakeMin >= elapsedMin) return false;
+    expectedDuration = elapsedMin - latencyMin - awakeMin;
   }
   if (!Number.isInteger(item.durationMin) || expectedDuration === null || item.durationMin !== expectedDuration) return false;
   if (item.id !== undefined && (!Number.isInteger(item.id) || Number(item.id) < 1)) return false;
