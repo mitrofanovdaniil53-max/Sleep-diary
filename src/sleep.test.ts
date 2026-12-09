@@ -91,7 +91,7 @@ describe('near-duplicate sleep detection', () => {
 
   it('compares intervals that cross a date boundary', () => {
     expect(isNearDuplicateSleepSession(
-      interval('2026-12-09', '23:50', '00:20'),
+      interval('2026-12-10', '23:50', '00:20'),
       interval('2026-12-10', '23:55', '00:25'),
     )).toBe(true);
   });
