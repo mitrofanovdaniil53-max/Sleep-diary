@@ -21,6 +21,7 @@ export function App() {
   const sessions = useLiveQuery(() => db.sessions.orderBy('date').reverse().toArray(), []) ?? [];
   const [section, setSection] = useState<Section>('overview');
   const [analyticsPeriod, setAnalyticsPeriod] = useState<7 | 30>(7);
+  const [archiveExpanded, setArchiveExpanded] = useState(true);
   const [form, setForm] = useState(defaultForm);
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
@@ -264,12 +265,12 @@ export function App() {
                 <p className="privacy-note">◈ Записи хранятся локально в приложении на этом устройстве и не отправляются на сервер.</p>
               </section>
               <section className="surface history-surface">
-                <div className="surface-heading"><div><p className="eyebrow">АРХИВ</p><h2>Все записи</h2></div><span className="muted-meta">Сначала новые</span></div>
-                {sessions.length === 0 ? <div className="empty-state compact-empty"><span className="empty-symbol">◷</span><h3>Записей пока нет</h3><p>Сохранённые наблюдения будут отображаться здесь.</p></div> : <div className="session-list">{sessions.map((item) => <article className="session-row" key={item.id}>
+                <div className="surface-heading"><div><p className="eyebrow">АРХИВ</p><h2>Все записи</h2></div><div className="archive-heading-actions"><span className="muted-meta">{sessions.length} {sessions.length === 1 ? 'запись' : 'записей'}</span><button className="archive-toggle" type="button" aria-expanded={archiveExpanded} onClick={() => setArchiveExpanded((expanded) => !expanded)}>{archiveExpanded ? 'Свернуть' : 'Развернуть'} <span aria-hidden="true">{archiveExpanded ? '⌃' : '⌄'}</span></button></div></div>
+                {archiveExpanded && (sessions.length === 0 ? <div className="empty-state compact-empty"><span className="empty-symbol">◷</span><h3>Записей пока нет</h3><p>Сохранённые наблюдения будут отображаться здесь.</p></div> : <div className="session-list">{sessions.map((item) => <article className="session-row" key={item.id}>
                   <div className="date-chip"><strong>{dateLabel(item.date, { day: '2-digit' })}</strong><span>{dateLabel(item.date, { month: 'short' })}</span></div>
                   <div className="session-main"><strong>{item.kind === 'night' ? 'Ночной сон' : 'Дневной сон'}</strong><small>{item.startTime} — {item.endTime} · {formatDuration(item.durationMin)}</small><small>Качество: {ratingLabel(item.quality)} · Самочувствие: {ratingLabel(item.rested)}</small>{item.note && <p>{item.note}</p>}</div>
                   <div className="row-actions"><button className="icon-button" type="button" onClick={() => editSession(item)} aria-label="Изменить запись">↗</button><button className="icon-button" type="button" onClick={() => deleteSession(item)} aria-label="Удалить запись">×</button></div>
-                </article>)}</div>}
+                </article>)}</div>)}
               </section>
             </div>
           </section>}
