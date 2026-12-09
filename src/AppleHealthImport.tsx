@@ -1,6 +1,6 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
 import { db, type SleepSession } from './db';
-import { parseAppleHealthXml, type AppleHealthSleepDraft } from './appleHealth';
+import { parseAppleHealthXmlStream, type AppleHealthSleepDraft } from './appleHealth';
 import { formatDuration } from './sleep';
 
 interface ImportPreview {
@@ -19,7 +19,7 @@ export function AppleHealthImport() {
   const [source, setSource] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);\n  const [progress, setProgress] = useState('');
 
   const selectedSessions = useMemo(
     () => preview?.sessions.filter((item) => item.sourceName === source) ?? [],
@@ -44,7 +44,7 @@ export function AppleHealthImport() {
       const watchSource = parsed.sources.find((item) => /watch/i.test(item));
       setSource(watchSource ?? parsed.sources[0] ?? '');
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Не удалось прочитать файл.');
+      setProgress('');\n      setError(reason instanceof Error ? reason.message : 'Не удалось прочитать файл.');
     } finally {
       setBusy(false);
     }
@@ -100,10 +100,10 @@ export function AppleHealthImport() {
       </div>
       <p className="settings-copy">Выбери файл export.xml из экспорта приложения «Здоровье». Sleep OS обработает его прямо на устройстве: на сервер файл не отправляется.</p>
       <label className="apple-file-picker">
-        <span>{busy ? 'Обработка файла…' : 'Выбрать export.xml'}</span>
+        <span>{busy ? progress || 'Обработка файла…' : 'Выбрать export.xml'}</span>
         <input type="file" accept=".xml,text/xml,application/xml" onChange={(event) => void readFile(event)} disabled={busy} />
       </label>
-      <p className="settings-footnote">Если у тебя ZIP-архив, сначала открой его в приложении «Файлы» и извлеки export.xml. Максимальный размер файла в этой версии — 100 МБ.</p>
+      <p className="settings-footnote">Если у тебя ZIP-архив, сначала открой его в приложении «Файлы» и извлеки export.xml. Файл читается частями прямо на устройстве; медицинские данные не отправляются на сервер.</p>
       {error && <p className="apple-import-error" role="alert">{error}</p>}
       {message && <p className="apple-import-success" role="status">{message}</p>}
       {preview && (
