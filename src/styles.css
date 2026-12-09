@@ -140,10 +140,6 @@
   .bottom-item.active{color:#93c5fd}
   .update-action{background:#3b82f6;color:#081426}
 }
-@media(max-width:700px){
-  .mobile-header{background:rgba(17,24,39,.94)}
-  .bottom-nav{background:rgba(255,255,255,.90)}
-}
 
 
 /* Final neutral text palette: remove inherited green-gray copy colors */
