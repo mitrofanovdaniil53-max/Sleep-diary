@@ -291,3 +291,18 @@
 /* First-run storage explanation */
 .first-run-storage-notice{margin:0 0 22px;padding:16px 18px}
 .first-run-storage-notice .text-link{margin-top:9px;padding:0}
+
+/* Compact optional sleep details: keep the core diary flow short on mobile */
+.optional-fields{margin:0 0 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.optional-fields summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 13px;list-style:none;color:var(--text);font-size:12px;font-weight:650;cursor:pointer}
+.optional-fields summary::-webkit-details-marker{display:none}
+.optional-fields summary::after{content:"＋";margin-left:auto;color:var(--accent);font-size:16px}
+.optional-fields[open] summary::after{content:"−"}
+.optional-fields summary small{color:var(--muted);font-size:10px;font-weight:450}
+.optional-fields-content{padding:0 13px 5px;border-top:1px solid var(--line)}
+.optional-fields-content .field-row{margin-top:13px}
+.optional-fields-content .field-hint{margin-bottom:13px}
+@media(max-width:700px){
+  .optional-fields summary{min-height:50px}
+  .optional-fields-content .field-row{grid-template-columns:1fr}
+}
