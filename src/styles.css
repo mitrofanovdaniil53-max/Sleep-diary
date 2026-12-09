@@ -286,3 +286,8 @@
   .backup-preview-details{grid-template-columns:1fr;gap:5px}
   .backup-preview-details strong{margin-bottom:7px}
 }
+
+
+/* First-run storage explanation */
+.first-run-storage-notice{margin:0 0 22px;padding:16px 18px}
+.first-run-storage-notice .text-link{margin-top:9px;padding:0}
