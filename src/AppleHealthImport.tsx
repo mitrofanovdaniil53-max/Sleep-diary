@@ -29,13 +29,23 @@ export function AppleHealthImport() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [readingFile, setReadingFile] = useState(false);
-  const [progress, setProgress] = useState<ImportProgress | null>(null);\n  const [existingSessions, setExistingSessions] = useState<SleepSession[]>([]);
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
+  const [existingSessions, setExistingSessions] = useState<SleepSession[]>([]);
 
   const selectedSessions = useMemo(
     () => preview?.sessions.filter((item) => item.sourceName === source) ?? [],
     [preview, source],
   );
-  const previewDuplicateCount = useMemo(() => {\n    const candidates: Array<Pick<SleepSession, 'date' | 'kind' | 'startTime' | 'endTime'>> = [...existingSessions];\n    let duplicates = 0;\n    for (const item of selectedSessions) {\n      if (candidates.some((candidate) => isNearDuplicateSleepSession(item, candidate))) duplicates++;\n      else candidates.push(item);\n    }\n    return duplicates;\n  }, [selectedSessions, existingSessions]);\n  const progressPercent = progress
+  const previewDuplicateCount = useMemo(() => {
+    const candidates: Array<Pick<SleepSession, 'date' | 'kind' | 'startTime' | 'endTime'>> = [...existingSessions];
+    let duplicates = 0;
+    for (const item of selectedSessions) {
+      if (candidates.some((candidate) => isNearDuplicateSleepSession(item, candidate))) duplicates++;
+      else candidates.push(item);
+    }
+    return duplicates;
+  }, [selectedSessions, existingSessions]);
+  const progressPercent = progress
     ? progress.complete ? 100 : Math.min(99, Math.floor((progress.bytesRead / Math.max(progress.totalBytes, 1)) * 100))
     : 0;
 
@@ -59,6 +69,7 @@ export function AppleHealthImport() {
         }
       });
       setPreview(parsed);
+      setExistingSessions(await db.sessions.toArray());
       const watchSource = parsed.sources.find((item) => /watch/i.test(item));
       setSource(watchSource ?? parsed.sources[0] ?? '');
       setProgress({ bytesRead: file.size, totalBytes: file.size, complete: true });
