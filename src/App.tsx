@@ -5,6 +5,11 @@ import { calculateSleepDuration, formatDuration, isSleepSession, summarizeClockT
 import { AppleHealthImport } from './AppleHealthImport';
 
 type Section = 'overview' | 'diary' | 'insights' | 'settings';
+interface BackupPreview {
+  fileName: string;
+  exportedAt: string | null;
+  sessions: SleepSession[];
+}
 const today = () => {
   const date = new Date();
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -32,6 +37,7 @@ export function App() {
     return () => window.removeEventListener('sleep-os:update-status', handleUpdateStatus);
   }, []);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [pendingBackup, setPendingBackup] = useState<BackupPreview | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const nights = useMemo(() => sessions.filter((item) => item.kind === 'night'), [sessions]);
   const nightSummaries = useMemo(() => summarizeNightSessions(nights), [nights]);
@@ -162,23 +168,42 @@ export function App() {
   }
   async function importBackup(file?: File) {
     if (!file) return;
+    setPendingBackup(null);
+    setNotice('');
     try {
       const parsed: unknown = JSON.parse(await file.text());
       if (!parsed || typeof parsed !== 'object') throw new Error('Неверный формат файла.');
-      const backup = parsed as { format?: unknown; version?: unknown; sessions?: unknown };
+      const backup = parsed as { format?: unknown; version?: unknown; exportedAt?: unknown; sessions?: unknown };
       if (backup.format !== 'sleep-os-backup' || backup.version !== 1 || !Array.isArray(backup.sessions) || !backup.sessions.every(isSleepSession)) {
         throw new Error('Файл не является совместимой резервной копией Sleep OS.');
       }
-      if (!window.confirm('Заменить текущие ' + sessions.length + ' записей данными из копии (' + backup.sessions.length + ')? Это действие нельзя отменить.')) return;
-      await db.transaction('rw', db.sessions, async () => {
-        await db.sessions.clear();
-        await db.sessions.bulkAdd(backup.sessions as SleepSession[]);
+      const records = backup.sessions as SleepSession[];
+      const ids = records.flatMap((item) => item.id === undefined ? [] : [item.id]);
+      if (new Set(ids).size !== ids.length) throw new Error('В копии обнаружены повторяющиеся идентификаторы записей. Восстановление отменено.');
+      setPendingBackup({
+        fileName: file.name,
+        exportedAt: typeof backup.exportedAt === 'string' && Number.isFinite(Date.parse(backup.exportedAt)) ? backup.exportedAt : null,
+        sessions: records,
       });
-      setNotice('Резервная копия восстановлена.');
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Не удалось прочитать файл.');
     } finally {
       if (importRef.current) importRef.current.value = '';
+    }
+  }
+  async function restoreBackup() {
+    if (!pendingBackup) return;
+    const currentCount = await db.sessions.count();
+    if (!window.confirm('Заменить все текущие ' + currentCount + ' записей данными из выбранной копии (' + pendingBackup.sessions.length + ')? Текущий дневник будет полностью заменён. Это действие нельзя отменить.')) return;
+    try {
+      await db.transaction('rw', db.sessions, async () => {
+        await db.sessions.clear();
+        if (pendingBackup.sessions.length > 0) await db.sessions.bulkAdd(pendingBackup.sessions);
+      });
+      setPendingBackup(null);
+      setNotice('Резервная копия восстановлена.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Не удалось восстановить резервную копию.');
     }
   }
   const previewDuration = calculateSleepDuration(form.startTime, form.endTime, form.kind, Number(form.latencyMin), Number(form.awakeMin));
@@ -316,6 +341,17 @@ export function App() {
           {section === 'settings' && <section className="page-section">
             <div className="page-heading"><div><p className="eyebrow">ПРИЛОЖЕНИЕ И ДАННЫЕ</p><h1>Настройки</h1><p className="page-description">Управление данными и информация о том, как работает Sleep OS.</p></div></div>
             <section className="surface settings-group"><div className="surface-heading"><div><p className="eyebrow">РЕЗЕРВНОЕ КОПИРОВАНИЕ</p><h2>Твои данные — под твоим контролем</h2></div><span className="settings-symbol">↗</span></div><p className="settings-copy">Экспортируй записи в JSON, чтобы хранить отдельную копию. При восстановлении данные в текущем приложении будут заменены содержимым файла.</p><div className="backup-actions"><button type="button" className="button-primary" onClick={() => void exportBackup()}>Экспортировать данные</button><button type="button" className="button-secondary" onClick={() => importRef.current?.click()}>Импортировать копию</button><input ref={importRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={(event) => void importBackup(event.target.files?.[0])} /></div><p className="settings-footnote">Формат копии: JSON · Совместимость с резервными копиями Sleep OS версии 1.</p></section>
+            {pendingBackup && <section className="surface settings-group backup-preview" aria-live="polite">
+              <div className="surface-heading"><div><p className="eyebrow">ПРОВЕРКА ФАЙЛА</p><h2>Готово к восстановлению</h2></div><span className="settings-symbol">!</span></div>
+              <p className="settings-copy">Файл: <strong>{pendingBackup.fileName}</strong></p>
+              <div className="backup-preview-details">
+                <span>Записей в копии</span><strong>{pendingBackup.sessions.length}</strong>
+                <span>Период данных</span><strong>{pendingBackup.sessions.length ? dateLabel(pendingBackup.sessions.reduce((min, item) => item.date < min ? item.date : min, pendingBackup.sessions[0].date)) + ' — ' + dateLabel(pendingBackup.sessions.reduce((max, item) => item.date > max ? item.date : max, pendingBackup.sessions[0].date)) : 'Пустая копия'}</strong>
+                <span>Дата экспорта</span><strong>{pendingBackup.exportedAt ? new Date(pendingBackup.exportedAt).toLocaleString('ru-RU') : 'Не указана'}</strong>
+              </div>
+              <p className="settings-footnote">Восстановление полностью заменит текущий дневник. Перед продолжением убедись, что выбран нужный файл. При необходимости сначала экспортируй текущие данные.</p>
+              <div className="backup-actions"><button type="button" className="button-primary" onClick={() => void restoreBackup()}>Заменить дневник данными копии</button><button type="button" className="button-secondary" onClick={() => setPendingBackup(null)}>Отмена</button></div>
+            </section>}
             <section className="surface settings-group"><div className="surface-heading"><div><p className="eyebrow">КОНФИДЕНЦИАЛЬНОСТЬ</p><h2>Локальное хранение</h2></div><span className="settings-symbol">◈</span></div><p className="settings-copy">Записи сохраняются в локальной базе данных приложения на этом устройстве. В текущей версии аккаунта и облачной синхронизации нет.</p><div className="notice-inline"><strong>Важно для iPhone</strong><p>Safari и приложение, добавленное на экран «Домой», могут хранить данные отдельно. Если пользуешься установленной версией, добавляй новые записи именно через неё. Для переноса используй экспорт и импорт JSON.</p></div></section>
             <section className="surface settings-group"><div className="surface-heading"><div><p className="eyebrow">ВЕРСИЯ ПРИЛОЖЕНИЯ</p><h2>Обновление Sleep OS</h2></div><span className="settings-symbol">↻</span></div><p className="settings-copy">Sleep OS проверяет наличие новых версий при открытии приложения, возвращении к нему и периодически во время работы. Если обновление найдено, здесь появится уведомление с кнопкой установки.</p><div className="backup-actions"><button type="button" className="button-secondary" onClick={() => window.dispatchEvent(new Event('sleep-os:check-update'))}>Проверить обновления</button></div><p className="settings-footnote" role="status" aria-live="polite">{updateStatus}</p></section>
             <AppleHealthImport />
