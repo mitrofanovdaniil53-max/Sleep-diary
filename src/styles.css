@@ -144,3 +144,36 @@
   .mobile-header{background:rgba(17,24,39,.94)}
   .bottom-nav{background:rgba(255,255,255,.90)}
 }
+
+
+/* Final neutral text palette: remove inherited green-gray copy colors */
+.settings-copy,
+.settings-footnote,
+.notice-inline p,
+.privacy-note,
+.local-status,
+.session-main p,
+.field em,
+.chart-note,
+.bar-value,
+.bar-column > span,
+.page-footer,
+.nav-item {
+  color: #667085;
+}
+@media (prefers-color-scheme: dark) {
+  .settings-copy,
+  .settings-footnote,
+  .notice-inline p,
+  .privacy-note,
+  .local-status,
+  .session-main p,
+  .field em,
+  .chart-note,
+  .bar-value,
+  .bar-column > span,
+  .page-footer,
+  .nav-item {
+    color: #94a3b8;
+  }
+}
