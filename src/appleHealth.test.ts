@@ -135,4 +135,20 @@ describe('Apple Health XML import', () => {
     const result = await parseAppleHealthXmlStream(stream);
     expect(result.sessions).toHaveLength(2);
   });
+
+  it('classifies a daytime-starting session that crosses midnight as a valid night session', () => {
+    const input = `<HealthData>
+      <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-04-16 17:30:00 +0300" endDate="2026-04-17 00:15:00 +0300" value="HKCategoryValueSleepAnalysisAsleepCore"/>
+    </HealthData>`;
+    const result = parseAppleHealthXml(input);
+    expect(result.sessions[0]).toMatchObject({
+      kind: 'night',
+      date: '2026-04-17',
+      startTime: '17:30',
+      endTime: '00:15',
+      durationMin: 405,
+      awakeMin: 0,
+    });
+  });
+
 });
