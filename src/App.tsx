@@ -19,6 +19,7 @@ const dateLabel = (value: string, options: Intl.DateTimeFormatOptions = { day: '
 export function App() {
   const sessions = useLiveQuery(() => db.sessions.orderBy('date').reverse().toArray(), []) ?? [];
   const [section, setSection] = useState<Section>('overview');
+  const [analyticsPeriod, setAnalyticsPeriod] = useState<7 | 30>(7);
   const [form, setForm] = useState(defaultForm);
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
@@ -35,9 +36,9 @@ export function App() {
   const average = recentNights.length ? Math.round(recentNights.reduce((sum, item) => sum + item.durationMin, 0) / recentNights.length) : null;
   const rated = recentNights.filter((item) => item.quality !== null);
   const qualityMean = rated.length ? (rated.reduce((sum, item) => sum + (item.quality ?? 0), 0) / rated.length).toFixed(1) : null;
-  const recentSeven = useMemo(() => {
+  const analyticsSeries = useMemo(() => {
     const result: { date: string; duration: number | null }[] = [];
-    for (let offset = 6; offset >= 0; offset--) {
+    for (let offset = analyticsPeriod - 1; offset >= 0; offset--) {
       const d = new Date();
       d.setDate(d.getDate() - offset);
       const key = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -45,7 +46,19 @@ export function App() {
       result.push({ date: key, duration: record?.durationMin ?? null });
     }
     return result;
-  }, [nights]);
+  }, [nights, analyticsPeriod]);
+  const analyticsStartDate = analyticsSeries[0]?.date ?? currentDate;
+  const analyticsNights = useMemo(
+    () => nights.filter((item) => item.date >= analyticsStartDate && item.date <= currentDate),
+    [nights, analyticsStartDate, currentDate],
+  );
+  const analyticsRated = analyticsNights.filter((item) => item.quality !== null);
+  const analyticsAverage = analyticsNights.length
+    ? Math.round(analyticsNights.reduce((sum, item) => sum + item.durationMin, 0) / analyticsNights.length)
+    : null;
+  const analyticsQualityMean = analyticsRated.length
+    ? (analyticsRated.reduce((sum, item) => sum + (item.quality ?? 0), 0) / analyticsRated.length).toFixed(1)
+    : null;
   const latest = sessions.slice(0, 3);
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
@@ -253,17 +266,17 @@ export function App() {
           </section>}
 
           {section === 'insights' && <section className="page-section">
-            <div className="page-heading"><div><p className="eyebrow">ДАННЫЕ БЕЗ ДОГАДОК</p><h1>Аналитика</h1><p className="page-description">Сводка построена только по тем наблюдениям, которые ты внёс в дневник.</p></div><span className="count-pill">7 дней</span></div>
+            <div className="page-heading"><div><p className="eyebrow">ДАННЫЕ БЕЗ ДОГАДОК</p><h1>Аналитика</h1><p className="page-description">Сводка построена только по тем наблюдениям, которые ты внёс в дневник.</p></div><div className="period-switch" role="group" aria-label="Период аналитики"><button type="button" className={analyticsPeriod === 7 ? 'selected' : ''} aria-pressed={analyticsPeriod === 7} onClick={() => setAnalyticsPeriod(7)}>7 дней</button><button type="button" className={analyticsPeriod === 30 ? 'selected' : ''} aria-pressed={analyticsPeriod === 30} onClick={() => setAnalyticsPeriod(30)}>30 дней</button></div></div>
             <div className="stat-grid insight-stats">
-              <article className="stat-card featured"><span>СРЕДНЯЯ ДЛИТЕЛЬНОСТЬ</span><strong>{average === null ? '—' : formatDuration(average)}</strong><small>{recentNights.length} ночных записей за последние 7 дней</small></article>
-              <article className="stat-card"><span>СРЕДНЕЕ КАЧЕСТВО</span><strong>{qualityMean === null ? '—' : qualityMean + ' / 5'}</strong><small>{rated.length} оценок из дневника</small></article>
-              <article className="stat-card"><span>ДНЕВНЫЕ СНЫ</span><strong>{sessions.filter((item) => item.kind === 'nap' && item.date >= recentSeven[0].date && item.date <= currentDate).length}</strong><small>Записей за последние 7 дней</small></article>
+              <article className="stat-card featured"><span>СРЕДНЯЯ ДЛИТЕЛЬНОСТЬ</span><strong>{analyticsAverage === null ? '—' : formatDuration(analyticsAverage)}</strong><small>{analyticsNights.length} ночных записей за выбранный период</small></article>
+              <article className="stat-card"><span>СРЕДНЕЕ КАЧЕСТВО</span><strong>{analyticsQualityMean === null ? '—' : analyticsQualityMean + ' / 5'}</strong><small>{analyticsRated.length} оценок из дневника</small></article>
+              <article className="stat-card"><span>ДНЕВНЫЕ СНЫ</span><strong>{sessions.filter((item) => item.kind === 'nap' && item.date >= analyticsStartDate && item.date <= currentDate).length}</strong><small>Записей за выбранный период</small></article>
             </div>
             <section className="surface chart-surface">
               <div className="surface-heading"><div><p className="eyebrow">ДЛИТЕЛЬНОСТЬ</p><h2>Ночные записи по дням</h2></div><span className="chart-legend"><i /> Сон</span></div>
-              {recentNights.length === 0 ? <div className="empty-state chart-empty"><span className="empty-symbol">⌁</span><h3>Пока недостаточно данных</h3><p>Когда появятся ночные записи, здесь отобразится их длительность по дням.</p></div> : <div className="bar-chart" role="img" aria-label="Длительность ночного сна за последние семь дней">
-                {recentSeven.map((item) => <div className="bar-column" key={item.date}><div className="bar-value">{item.duration === null ? '' : (item.duration / 60).toFixed(1).replace('.', ',') + ' ч'}</div><div className="bar-track"><div className={item.duration === null ? 'bar-fill empty' : 'bar-fill'} style={{ height: item.duration === null ? '0%' : Math.max(4, Math.min(100, item.duration / 600 * 100)) + '%' }} /></div><span>{dateLabel(item.date, { weekday: 'short' })}</span></div>)}
-              </div>}
+              {analyticsNights.length === 0 ? <div className="empty-state chart-empty"><span className="empty-symbol">⌁</span><h3>Пока недостаточно данных</h3><p>Когда появятся ночные записи, здесь отобразится их длительность по дням.</p></div> : <div className={analyticsPeriod === 30 ? 'chart-scroll month-chart-scroll' : 'chart-scroll'}><div className={analyticsPeriod === 30 ? 'bar-chart month-chart' : 'bar-chart'} role="img" aria-label={`Длительность ночного сна за последние ${analyticsPeriod} дней`}>
+                {analyticsSeries.map((item) => <div className="bar-column" key={item.date}><div className="bar-value">{item.duration === null ? '' : (item.duration / 60).toFixed(1).replace('.', ',') + ' ч'}</div><div className="bar-track"><div className={item.duration === null ? 'bar-fill empty' : 'bar-fill'} style={{ height: item.duration === null ? '0%' : Math.max(4, Math.min(100, item.duration / 600 * 100)) + '%' }} /></div><span>{analyticsPeriod === 7 ? dateLabel(item.date, { weekday: 'short' }) : dateLabel(item.date, { day: 'numeric' })}</span></div>)}
+              </div></div>}
               <p className="chart-note">Пустой столбец означает, что запись за этот день не добавлена. График не оценивает качество сна.</p>
             </section>
             <section className="surface interpretation-surface"><div className="info-icon">i</div><div><h3>Как читать эти данные</h3><p>Средние значения описывают только внесённые записи. Они не показывают причины изменений и не являются медицинской оценкой. Для осмысленных выводов важно регулярно фиксировать сон и собственные ощущения.</p></div></section>
