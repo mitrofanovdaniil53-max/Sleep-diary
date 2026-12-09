@@ -8,8 +8,18 @@ interface ImportPreview {
   sources: string[];
 }
 
+interface ImportProgress {
+  bytesRead: number;
+  totalBytes: number;
+  complete: boolean;
+}
+
 function formatDate(value: string): string {
   return new Date(value + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatMegabytes(bytes: number): string {
+  return (bytes / (1024 * 1024)).toFixed(1);
 }
 
 export function AppleHealthImport() {
@@ -18,12 +28,16 @@ export function AppleHealthImport() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState('');
+  const [readingFile, setReadingFile] = useState(false);
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
 
   const selectedSessions = useMemo(
     () => preview?.sessions.filter((item) => item.sourceName === source) ?? [],
     [preview, source],
   );
+  const progressPercent = progress
+    ? progress.complete ? 100 : Math.min(99, Math.floor((progress.bytesRead / Math.max(progress.totalBytes, 1)) * 100))
+    : 0;
 
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -31,27 +45,28 @@ export function AppleHealthImport() {
     setError('');
     setMessage('');
     setPreview(null);
-    setProgress('');
+    setProgress(null);
     if (!file) return;
     setBusy(true);
+    setReadingFile(true);
+    setProgress({ bytesRead: 0, totalBytes: file.size, complete: false });
     try {
       let lastReported = 0;
       const parsed = await parseAppleHealthXmlStream(file.stream(), (bytesRead) => {
-        if (bytesRead - lastReported >= 5 * 1024 * 1024 || bytesRead === file.size) {
+        if (bytesRead - lastReported >= 256 * 1024 || bytesRead === file.size) {
           lastReported = bytesRead;
-          const readMb = (bytesRead / (1024 * 1024)).toFixed(1);
-          const totalMb = (file.size / (1024 * 1024)).toFixed(1);
-          setProgress('Прочитано ' + readMb + ' из ' + totalMb + ' МБ');
+          setProgress({ bytesRead, totalBytes: file.size, complete: false });
         }
       });
       setPreview(parsed);
       const watchSource = parsed.sources.find((item) => /watch/i.test(item));
       setSource(watchSource ?? parsed.sources[0] ?? '');
-      setProgress('Файл обработан');
+      setProgress({ bytesRead: file.size, totalBytes: file.size, complete: true });
     } catch (reason) {
-      setProgress('');
+      setProgress(null);
       setError(reason instanceof Error ? reason.message : 'Не удалось прочитать файл.');
     } finally {
+      setReadingFile(false);
       setBusy(false);
     }
   }
@@ -106,9 +121,20 @@ export function AppleHealthImport() {
       </div>
       <p className="settings-copy">Выбери файл export.xml из экспорта приложения «Здоровье». Sleep OS обработает его прямо на устройстве: на сервер файл не отправляется.</p>
       <label className="apple-file-picker">
-        <span>{busy ? progress || 'Обработка файла…' : progress || 'Выбрать export.xml'}</span>
+        <span>{busy ? readingFile ? 'Чтение файла…' : 'Добавление записей…' : 'Выбрать export.xml'}</span>
         <input type="file" accept=".xml,text/xml,application/xml" onChange={(event) => void readFile(event)} disabled={busy} />
       </label>
+      {progress && (
+        <div className="apple-import-progress" aria-live="polite">
+          <div className="apple-import-progress-track" role="progressbar" aria-label="Обработка файла Apple Health" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent}>
+            <span style={{ width: progressPercent + '%' }} />
+          </div>
+          <div className="apple-import-progress-meta">
+            <span>{progress.complete ? 'Файл обработан' : 'Чтение XML-файла'}</span>
+            <strong>{progressPercent}% · {formatMegabytes(progress.bytesRead)} из {formatMegabytes(progress.totalBytes)} МБ</strong>
+          </div>
+        </div>
+      )}
       <p className="settings-footnote">Если у тебя ZIP-архив, сначала открой его в приложении «Файлы» и извлеки export.xml. Файл читается частями прямо на устройстве; медицинские данные не отправляются на сервер.</p>
       {error && <p className="apple-import-error" role="alert">{error}</p>}
       {message && <p className="apple-import-success" role="status">{message}</p>}
