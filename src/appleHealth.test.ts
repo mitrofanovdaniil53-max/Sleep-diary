@@ -120,4 +120,19 @@ describe('Apple Health XML import', () => {
     });
     await expect(parseAppleHealthXmlStream(stream)).rejects.toThrow('не похож');
   });
+
+
+  it('does not skip adjacent Record tags without whitespace', async () => {
+    const record = '<Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Watch" startDate="2026-01-01 22:00:00 +0300" endDate="2026-01-02 06:00:00 +0300" value="HKCategoryValueSleepAnalysisAsleep"/>';
+    const input = '<HealthData>' + record + record.replace('2026-01-01 22:00:00', '2026-01-02 22:00:00').replace('2026-01-02 06:00:00', '2026-01-03 06:00:00') + '</HealthData>';
+    const bytes = new TextEncoder().encode(input);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes);
+        controller.close();
+      },
+    });
+    const result = await parseAppleHealthXmlStream(stream);
+    expect(result.sessions).toHaveLength(2);
+  });
 });
