@@ -9,10 +9,10 @@ const today = () => {
   const date = new Date();
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
-const defaultForm = {
-  date: today(), kind: 'night' as SessionKind, startTime: '23:30', endTime: '07:30',
-  latencyMin: '15', awakeMin: '0', quality: '', rested: '', note: '',
-};
+const createDefaultForm = () => ({
+  date: today(), kind: 'night' as SessionKind, startTime: '', endTime: '',
+  latencyMin: '', awakeMin: '', quality: '', rested: '', note: '',
+});
 const ratingLabel = (value: number | null) => value === null ? 'Не указано' : value + ' / 5';
 const dateLabel = (value: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) =>
   new Date(value + 'T12:00:00').toLocaleDateString('ru-RU', options);
@@ -22,7 +22,7 @@ export function App() {
   const [section, setSection] = useState<Section>('overview');
   const [analyticsPeriod, setAnalyticsPeriod] = useState<7 | 30>(7);
   const [archiveExpanded, setArchiveExpanded] = useState(true);
-  const [form, setForm] = useState(defaultForm);
+  const [form, setForm] = useState(createDefaultForm);
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
   const [updateStatus, setUpdateStatus] = useState('Новые версии проверяются автоматически. Здесь также можно запустить проверку вручную.');
@@ -86,7 +86,7 @@ export function App() {
     setNotice('');
   }
   function resetForm() {
-    setForm(defaultForm);
+    setForm(createDefaultForm());
     setEditingId(null);
     setFormError('');
   }
@@ -95,7 +95,7 @@ export function App() {
     const latencyMin = Number(form.latencyMin);
     const awakeMin = Number(form.awakeMin);
     const durationMin = calculateSleepDuration(form.startTime, form.endTime, form.kind, latencyMin, awakeMin);
-    if (!form.date || durationMin === null) {
+    if (!form.date || form.date > today() || durationMin === null) {
       setFormError('Проверь дату, время и минуты бодрствования. Продолжительность должна быть больше нуля.');
       return;
     }
@@ -251,16 +251,16 @@ export function App() {
                     <button type="button" className={form.kind === 'night' ? 'selected' : ''} onClick={() => update('kind', 'night')}>Ночной сон</button>
                     <button type="button" className={form.kind === 'nap' ? 'selected' : ''} onClick={() => update('kind', 'nap')}>Дневной сон</button>
                   </div>
-                  <label className="field"><span>Дата {form.kind === 'night' ? 'пробуждения' : 'дневного сна'}</span><input type="date" value={form.date} onChange={(event) => update('date', event.target.value)} required /></label>
+                  <label className="field"><span>Дата {form.kind === 'night' ? 'пробуждения' : 'дневного сна'}</span><input type="date" value={form.date} max={currentDate} onChange={(event) => update('date', event.target.value)} required /></label>
                   <div className="field-row">
                     <label className="field"><span>{form.kind === 'night' ? 'Лёг в постель' : 'Начало'}</span><input type="time" value={form.startTime} onChange={(event) => update('startTime', event.target.value)} required /></label>
                     <label className="field"><span>{form.kind === 'night' ? 'Проснулся' : 'Окончание'}</span><input type="time" value={form.endTime} onChange={(event) => update('endTime', event.target.value)} required /></label>
                   </div>
                   <div className="field-row">
-                    <label className="field"><span>Засыпание, мин</span><input type="number" min="0" max="720" value={form.latencyMin} onChange={(event) => update('latencyMin', event.target.value)} /></label>
-                    <label className="field"><span>Бодрствовал ночью, мин</span><input type="number" min="0" max="720" value={form.awakeMin} onChange={(event) => update('awakeMin', event.target.value)} /></label>
+                    <label className="field"><span>Засыпание, мин <em>необязательно</em></span><input type="number" min="0" max="720" value={form.latencyMin} onChange={(event) => update('latencyMin', event.target.value)} /></label>
+                    <label className="field"><span>Бодрствование ночью, мин <em>необязательно</em></span><input type="number" min="0" max="720" value={form.awakeMin} onChange={(event) => update('awakeMin', event.target.value)} /></label>
                   </div>
-                  <div className="duration-preview"><span>Расчётная длительность сна</span><strong>{previewDuration === null ? 'Проверь время' : formatDuration(previewDuration)}</strong></div>
+                  <div className="duration-preview"><span>Расчётная длительность сна</span><strong>{previewDuration === null ? (!form.startTime || !form.endTime ? 'Укажи время' : 'Проверь время') : formatDuration(previewDuration)}</strong></div>
                   <div className="field-row">
                     <label className="field"><span>Качество сна</span><select value={form.quality} onChange={(event) => update('quality', event.target.value)}><option value="">Не указывать</option>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} / 5</option>)}</select></label>
                     <label className="field"><span>Насколько выспался</span><select value={form.rested} onChange={(event) => update('rested', event.target.value)}><option value="">Не указывать</option>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} / 5</option>)}</select></label>
