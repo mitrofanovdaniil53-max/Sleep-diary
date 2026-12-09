@@ -3,19 +3,22 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type SessionKind, type SleepSession } from './db';
 import { calculateSleepDuration, formatDuration, isSleepSession } from './sleep';
 
+type Section = 'overview' | 'diary' | 'insights' | 'settings';
 const today = () => {
   const date = new Date();
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 const defaultForm = {
   date: today(), kind: 'night' as SessionKind, startTime: '23:30', endTime: '07:30',
   latencyMin: '15', awakeMin: '0', quality: '', rested: '', note: '',
 };
-const ratingLabel = (value: number | null) => value === null ? 'Не указано' : value + '/5';
+const ratingLabel = (value: number | null) => value === null ? 'Не указано' : value + ' / 5';
+const dateLabel = (value: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) =>
+  new Date(value + 'T12:00:00').toLocaleDateString('ru-RU', options);
 
 export function App() {
   const sessions = useLiveQuery(() => db.sessions.orderBy('date').reverse().toArray(), []) ?? [];
+  const [section, setSection] = useState<Section>('overview');
   const [form, setForm] = useState(defaultForm);
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
@@ -31,9 +34,25 @@ export function App() {
   const average = recentNights.length ? Math.round(recentNights.reduce((sum, item) => sum + item.durationMin, 0) / recentNights.length) : null;
   const rated = recentNights.filter((item) => item.quality !== null);
   const qualityMean = rated.length ? (rated.reduce((sum, item) => sum + (item.quality ?? 0), 0) / rated.length).toFixed(1) : null;
+  const recentSeven = useMemo(() => {
+    const result: { date: string; duration: number | null }[] = [];
+    for (let offset = 6; offset >= 0; offset--) {
+      const d = new Date();
+      d.setDate(d.getDate() - offset);
+      const key = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      const record = nights.find((item) => item.date === key);
+      result.push({ date: key, duration: record?.durationMin ?? null });
+    }
+    return result;
+  }, [nights]);
+  const latest = sessions.slice(0, 3);
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+  function openDiary() {
+    setSection('diary');
+    setNotice('');
   }
   function resetForm() {
     setForm(defaultForm);
@@ -72,6 +91,7 @@ export function App() {
       setNotice('Запись сохранена на этом устройстве.');
     }
     resetForm();
+    setSection('diary');
   }
   function editSession(item: SleepSession) {
     if (item.id === undefined) return;
@@ -84,6 +104,7 @@ export function App() {
     });
     setFormError('');
     setNotice('');
+    setSection('diary');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   async function deleteSession(item: SleepSession) {
@@ -101,7 +122,7 @@ export function App() {
     link.download = 'sleep-os-backup-' + today() + '.json';
     link.click();
     URL.revokeObjectURL(url);
-    setNotice('Резервная копия подготовлена. Храни её отдельно от телефона.');
+    setNotice('Резервная копия подготовлена. Сохрани файл отдельно от устройства.');
   }
   async function importBackup(file?: File) {
     if (!file) return;
@@ -125,67 +146,141 @@ export function App() {
     }
   }
   const previewDuration = calculateSleepDuration(form.startTime, form.endTime, form.kind, Number(form.latencyMin), Number(form.awakeMin));
+  const nav: { id: Section; label: string; icon: string }[] = [
+    { id: 'overview', label: 'Обзор', icon: '⌂' },
+    { id: 'diary', label: 'Дневник', icon: '◷' },
+    { id: 'insights', label: 'Аналитика', icon: '⌁' },
+    { id: 'settings', label: 'Настройки', icon: '⚙' },
+  ];
 
   return (
-    <main className="app-shell">
-      <header className="topbar">
-        <a className="wordmark" href="#home" aria-label="Sleep OS — главная"><span className="mark">S</span> SLEEP OS</a>
-        <span className="local-label"><span className="status-dot" /> Локальный режим</span>
-      </header>
-      <section className="hero" id="home">
-        <div>
-          <p className="eyebrow">ЛИЧНЫЙ ДНЕВНИК СНА</p>
-          <h1>Сон — это данные.<br /><span>Наблюдай за своим режимом.</span></h1>
-          <p className="hero-copy">Записывай сон, отмечай самочувствие и постепенно замечай закономерности. Без оценок и медицинских выводов.</p>
+    <div className="app-frame">
+      <aside className="sidebar">
+        <a className="brand" href="#overview" onClick={(event) => { event.preventDefault(); setSection('overview'); }}>
+          <span className="brand-mark">S</span><span><strong>sleep os</strong><small>PERSONAL SLEEP JOURNAL</small></span>
+        </a>
+        <div className="nav-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+        <nav className="side-nav" aria-label="Основная навигация">
+          {nav.map((item) => <button key={item.id} type="button" className={section === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setSection(item.id); setNotice(''); }}>
+            <span className="nav-icon">{item.icon}</span>{item.label}{section === item.id && <span className="nav-indicator" />}
+          </button>)}
+        </nav>
+        <div className="sidebar-bottom">
+          <span className="privacy-symbol">◈</span>
+          <strong>Твои данные остаются твоими</strong>
+          <p>Записи хранятся локально на этом устройстве.</p>
+          <span className="local-status"><i /> Локальный режим</span>
         </div>
-        <div className="hero-orbit" aria-hidden="true"><div className="orbit moon" /><div className="orbit-line" /><span>01</span></div>
-      </section>
-      {notice && <div className="notice" role="status">{notice}<button type="button" onClick={() => setNotice('')} aria-label="Закрыть уведомление">×</button></div>}
-      <section className="metrics" aria-label="Сводка">
-        <article className="metric-card metric-primary"><span className="metric-label">СРЕДНЯЯ ДЛИТЕЛЬНОСТЬ</span><strong>{average === null ? '—' : formatDuration(average)}</strong><small>{recentNights.length ? 'По ' + recentNights.length + ' ночным записям за 7 дней' : 'Появится после первой записи'}</small></article>
-        <article className="metric-card"><span className="metric-label">КАЧЕСТВО ПО ОЩУЩЕНИЯМ</span><strong>{qualityMean === null ? '—' : qualityMean + ' / 5'}</strong><small>{rated.length ? 'По ' + rated.length + ' субъективным оценкам' : 'Пока нет оценок'}</small></article>
-        <article className="metric-card"><span className="metric-label">ЗАПИСЕЙ ВСЕГО</span><strong>{sessions.length}</strong><small>{nights.length} ночных · {sessions.length - nights.length} дневных</small></article>
-      </section>
-      <div className="content-grid">
-        <section className="panel entry-panel" id="entry">
-          <div className="section-heading"><div><p className="eyebrow">ДНЕВНИК</p><h2>{editingId === null ? 'Добавить запись' : 'Изменить запись'}</h2></div><span className="step-number">01 / 02</span></div>
-          <form onSubmit={saveSession}>
-            <div className="segmented" role="group" aria-label="Тип записи">
-              <button type="button" className={form.kind === 'night' ? 'selected' : ''} onClick={() => update('kind', 'night')}>Ночной сон</button>
-              <button type="button" className={form.kind === 'nap' ? 'selected' : ''} onClick={() => update('kind', 'nap')}>Дневной сон</button>
+      </aside>
+
+      <main className="main-area">
+        <header className="mobile-header">
+          <a className="brand compact" href="#overview" onClick={(event) => { event.preventDefault(); setSection('overview'); }}>
+            <span className="brand-mark">S</span><strong>sleep os</strong>
+          </a>
+          <span className="local-status"><i /> Локально</span>
+        </header>
+        <div className="page-wrap">
+          {notice && <div className="notice" role="status">{notice}<button type="button" onClick={() => setNotice('')} aria-label="Закрыть уведомление">×</button></div>}
+
+          {section === 'overview' && <section className="page-section">
+            <div className="page-heading">
+              <div><p className="eyebrow">СРЕДА НАБЛЮДЕНИЯ</p><h1>Обзор</h1><p className="page-description">Спокойный взгляд на твой режим сна. Данные важнее догадок.</p></div>
+              <button className="button-primary" type="button" onClick={openDiary}>＋ Добавить запись</button>
             </div>
-            <label className="field"><span>Дата {form.kind === 'night' ? 'пробуждения' : 'дневного сна'}</span><input type="date" value={form.date} onChange={(event) => update('date', event.target.value)} required /></label>
-            <div className="field-row">
-              <label className="field"><span>{form.kind === 'night' ? 'Лёг в постель' : 'Начало'}</span><input type="time" value={form.startTime} onChange={(event) => update('startTime', event.target.value)} required /></label>
-              <label className="field"><span>{form.kind === 'night' ? 'Проснулся' : 'Окончание'}</span><input type="time" value={form.endTime} onChange={(event) => update('endTime', event.target.value)} required /></label>
+            <div className="welcome-panel">
+              <div><span className="welcome-kicker">SLEEP OS / ЛИЧНЫЙ ДНЕВНИК</span><h2>Понимать свой сон<br /><span>начинается с наблюдения.</span></h2><p>Фиксируй продолжительность, ощущения и обстоятельства. Со временем записи помогут увидеть собственные закономерности.</p></div>
+              <div className="welcome-orb" aria-hidden="true"><span>SO</span></div>
             </div>
-            <div className="field-row">
-              <label className="field"><span>Засыпание, мин</span><input type="number" min="0" max="720" value={form.latencyMin} onChange={(event) => update('latencyMin', event.target.value)} /></label>
-              <label className="field"><span>Бодрствовал ночью, мин</span><input type="number" min="0" max="720" value={form.awakeMin} onChange={(event) => update('awakeMin', event.target.value)} /></label>
+            <div className="section-title-row"><div><p className="eyebrow">ПОСЛЕДНИЕ 7 ДНЕЙ</p><h2>Краткая сводка</h2></div><span className="muted-meta">{recentNights.length} ночных записей</span></div>
+            <div className="stat-grid">
+              <article className="stat-card featured"><span>СРЕДНЯЯ ДЛИТЕЛЬНОСТЬ</span><strong>{average === null ? '—' : formatDuration(average)}</strong><small>{average === null ? 'Недостаточно данных' : 'Среднее по внесённым ночным записям'}</small></article>
+              <article className="stat-card"><span>КАЧЕСТВО ПО ОЩУЩЕНИЯМ</span><strong>{qualityMean === null ? '—' : qualityMean + ' / 5'}</strong><small>{rated.length ? 'По ' + rated.length + ' субъективным оценкам' : 'Оценки пока не указаны'}</small></article>
+              <article className="stat-card"><span>ЗАПИСЕЙ В ДНЕВНИКЕ</span><strong>{sessions.length}</strong><small>{nights.length} ночных · {sessions.length - nights.length} дневных</small></article>
             </div>
-            <div className="duration-preview"><span>Расчётная длительность сна</span><strong>{previewDuration === null ? 'Проверь время' : formatDuration(previewDuration)}</strong></div>
-            <div className="field-row">
-              <label className="field"><span>Как оценишь сон?</span><select value={form.quality} onChange={(event) => update('quality', event.target.value)}><option value="">Не указывать</option>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} / 5</option>)}</select></label>
-              <label className="field"><span>Насколько выспался?</span><select value={form.rested} onChange={(event) => update('rested', event.target.value)}><option value="">Не указывать</option>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} / 5</option>)}</select></label>
+            <div className="section-title-row"><div><p className="eyebrow">ИСТОРИЯ</p><h2>Недавние записи</h2></div><button className="text-link" type="button" onClick={() => setSection('diary')}>Весь дневник →</button></div>
+            <div className="surface recent-surface">
+              {latest.length === 0 ? <div className="empty-state"><span className="empty-symbol">◷</span><h3>Здесь появится твоя история</h3><p>Добавь первую запись, чтобы начать наблюдать за своим сном.</p><button className="button-secondary" type="button" onClick={openDiary}>Добавить первую запись</button></div> :
+                latest.map((item) => <article className="recent-row" key={item.id}>
+                  <div className="date-chip"><strong>{dateLabel(item.date, { day: '2-digit' })}</strong><span>{dateLabel(item.date, { month: 'short' })}</span></div>
+                  <div className="recent-details"><strong>{item.kind === 'night' ? 'Ночной сон' : 'Дневной сон'}</strong><small>{item.startTime} — {item.endTime} · {ratingLabel(item.quality)} качество</small></div>
+                  <strong className="recent-duration">{formatDuration(item.durationMin)}</strong>
+                  <button className="icon-button" type="button" onClick={() => editSession(item)} aria-label="Изменить запись">↗</button>
+                </article>)}
             </div>
-            <label className="field"><span>Заметка <em>необязательно</em></span><textarea rows={3} maxLength={500} placeholder="Самочувствие, обстоятельства, что повлияло на сон…" value={form.note} onChange={(event) => update('note', event.target.value)} /></label>
-            {formError && <p className="form-error" role="alert">{formError}</p>}
-            <div className="form-actions"><button className="primary-button" type="submit">{editingId === null ? 'Сохранить запись' : 'Сохранить изменения'} <span>↗</span></button>{editingId !== null && <button className="text-button" type="button" onClick={resetForm}>Отмена</button>}</div>
-          </form>
-          <p className="privacy-note"><span>⌑</span> Записи хранятся в браузере на этом устройстве. Они не отправляются на сервер.</p>
-        </section>
-        <section className="panel history-panel">
-          <div className="section-heading"><div><p className="eyebrow">ИСТОРИЯ</p><h2>Последние записи</h2></div><span className="step-number">{String(sessions.length).padStart(2, '0')}</span></div>
-          {sessions.length === 0 ? <div className="empty-state"><div className="empty-icon">◷</div><h3>Пока нет записей</h3><p>Добавь первую запись о сне. Со временем здесь появится история и динамика.</p></div> : <div className="session-list">{sessions.slice(0, 30).map((item) => <article className="session-item" key={item.id}>
-            <div className="session-date"><strong>{new Date(item.date + 'T12:00:00').toLocaleDateString('ru-RU', { day: '2-digit' })}</strong><span>{new Date(item.date + 'T12:00:00').toLocaleDateString('ru-RU', { month: 'short' })}</span></div>
-            <div className="session-info"><div className="session-title"><strong>{item.kind === 'night' ? 'Ночной сон' : 'Дневной сон'}</strong><span>{item.startTime} — {item.endTime}</span></div><p>{formatDuration(item.durationMin)} · качество {ratingLabel(item.quality)} · самочувствие {ratingLabel(item.rested)}</p>{item.note && <small>{item.note}</small>}</div>
-            <div className="session-actions"><button type="button" onClick={() => editSession(item)} aria-label="Изменить запись">↗</button><button type="button" onClick={() => deleteSession(item)} aria-label="Удалить запись">×</button></div>
-          </article>)}</div>}
-          {sessions.length > 30 && <p className="list-footnote">Показаны последние 30 записей.</p>}
-          <div className="backup-tools"><div><strong>Твои данные — под твоим контролем</strong><p>Делай резервную копию, чтобы не потерять записи.</p></div><div className="backup-actions"><button type="button" className="secondary-button" onClick={exportBackup}>Экспорт JSON</button><button type="button" className="secondary-button" onClick={() => importRef.current?.click()}>Импорт JSON</button><input ref={importRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={(event) => void importBackup(event.target.files?.[0])} /></div></div>
-        </section>
-      </div>
-      <footer className="footer"><span>SLEEP OS <span className="footer-muted">/ PERSONAL BUILD 0.1</span></span><span>Дневник и наблюдение, не медицинский инструмент.</span></footer>
-    </main>
+          </section>}
+
+          {section === 'diary' && <section className="page-section">
+            <div className="page-heading"><div><p className="eyebrow">ЗАПИСИ И НАБЛЮДЕНИЯ</p><h1>Дневник</h1><p className="page-description">Добавляй ночной и дневной сон. Необязательные поля можно оставить пустыми.</p></div><span className="count-pill">{sessions.length} {sessions.length === 1 ? 'запись' : 'записей'}</span></div>
+            <div className="diary-layout">
+              <section className="surface form-surface">
+                <div className="surface-heading"><div><p className="eyebrow">{editingId === null ? 'НОВАЯ ЗАПИСЬ' : 'РЕДАКТИРОВАНИЕ'}</p><h2>{editingId === null ? 'Зафиксировать сон' : 'Изменить запись'}</h2></div>{editingId !== null && <span className="editing-pill">Редактирование</span>}</div>
+                <form onSubmit={saveSession}>
+                  <div className="segmented" role="group" aria-label="Тип записи">
+                    <button type="button" className={form.kind === 'night' ? 'selected' : ''} onClick={() => update('kind', 'night')}>Ночной сон</button>
+                    <button type="button" className={form.kind === 'nap' ? 'selected' : ''} onClick={() => update('kind', 'nap')}>Дневной сон</button>
+                  </div>
+                  <label className="field"><span>Дата {form.kind === 'night' ? 'пробуждения' : 'дневного сна'}</span><input type="date" value={form.date} onChange={(event) => update('date', event.target.value)} required /></label>
+                  <div className="field-row">
+                    <label className="field"><span>{form.kind === 'night' ? 'Лёг в постель' : 'Начало'}</span><input type="time" value={form.startTime} onChange={(event) => update('startTime', event.target.value)} required /></label>
+                    <label className="field"><span>{form.kind === 'night' ? 'Проснулся' : 'Окончание'}</span><input type="time" value={form.endTime} onChange={(event) => update('endTime', event.target.value)} required /></label>
+                  </div>
+                  <div className="field-row">
+                    <label className="field"><span>Засыпание, мин</span><input type="number" min="0" max="720" value={form.latencyMin} onChange={(event) => update('latencyMin', event.target.value)} /></label>
+                    <label className="field"><span>Бодрствовал ночью, мин</span><input type="number" min="0" max="720" value={form.awakeMin} onChange={(event) => update('awakeMin', event.target.value)} /></label>
+                  </div>
+                  <div className="duration-preview"><span>Расчётная длительность сна</span><strong>{previewDuration === null ? 'Проверь время' : formatDuration(previewDuration)}</strong></div>
+                  <div className="field-row">
+                    <label className="field"><span>Качество сна</span><select value={form.quality} onChange={(event) => update('quality', event.target.value)}><option value="">Не указывать</option>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} / 5</option>)}</select></label>
+                    <label className="field"><span>Насколько выспался</span><select value={form.rested} onChange={(event) => update('rested', event.target.value)}><option value="">Не указывать</option>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} / 5</option>)}</select></label>
+                  </div>
+                  <label className="field"><span>Заметка <em>необязательно</em></span><textarea rows={3} maxLength={500} placeholder="Самочувствие, обстоятельства, что могло повлиять на сон…" value={form.note} onChange={(event) => update('note', event.target.value)} /></label>
+                  {formError && <p className="form-error" role="alert">{formError}</p>}
+                  <div className="form-actions"><button className="button-primary" type="submit">{editingId === null ? 'Сохранить запись' : 'Сохранить изменения'} <span>→</span></button>{editingId !== null && <button className="button-quiet" type="button" onClick={resetForm}>Отмена</button>}</div>
+                </form>
+                <p className="privacy-note">◈ Записи хранятся локально в приложении на этом устройстве и не отправляются на сервер.</p>
+              </section>
+              <section className="surface history-surface">
+                <div className="surface-heading"><div><p className="eyebrow">АРХИВ</p><h2>Все записи</h2></div><span className="muted-meta">Сначала новые</span></div>
+                {sessions.length === 0 ? <div className="empty-state compact-empty"><span className="empty-symbol">◷</span><h3>Записей пока нет</h3><p>Сохранённые наблюдения будут отображаться здесь.</p></div> : <div className="session-list">{sessions.map((item) => <article className="session-row" key={item.id}>
+                  <div className="date-chip"><strong>{dateLabel(item.date, { day: '2-digit' })}</strong><span>{dateLabel(item.date, { month: 'short' })}</span></div>
+                  <div className="session-main"><strong>{item.kind === 'night' ? 'Ночной сон' : 'Дневной сон'}</strong><small>{item.startTime} — {item.endTime} · {formatDuration(item.durationMin)}</small><small>Качество: {ratingLabel(item.quality)} · Самочувствие: {ratingLabel(item.rested)}</small>{item.note && <p>{item.note}</p>}</div>
+                  <div className="row-actions"><button className="icon-button" type="button" onClick={() => editSession(item)} aria-label="Изменить запись">↗</button><button className="icon-button" type="button" onClick={() => deleteSession(item)} aria-label="Удалить запись">×</button></div>
+                </article>)}</div>}
+              </section>
+            </div>
+          </section>}
+
+          {section === 'insights' && <section className="page-section">
+            <div className="page-heading"><div><p className="eyebrow">ДАННЫЕ БЕЗ ДОГАДОК</p><h1>Аналитика</h1><p className="page-description">Сводка построена только по тем наблюдениям, которые ты внёс в дневник.</p></div><span className="count-pill">7 дней</span></div>
+            <div className="stat-grid insight-stats">
+              <article className="stat-card featured"><span>СРЕДНЯЯ ДЛИТЕЛЬНОСТЬ</span><strong>{average === null ? '—' : formatDuration(average)}</strong><small>{recentNights.length} ночных записей за последние 7 дней</small></article>
+              <article className="stat-card"><span>СРЕДНЕЕ КАЧЕСТВО</span><strong>{qualityMean === null ? '—' : qualityMean + ' / 5'}</strong><small>{rated.length} оценок из дневника</small></article>
+              <article className="stat-card"><span>ДНЕВНЫЕ СНЫ</span><strong>{sessions.filter((item) => item.kind === 'nap' && item.date >= recentSeven[0].date).length}</strong><small>Записей за последние 7 дней</small></article>
+            </div>
+            <section className="surface chart-surface">
+              <div className="surface-heading"><div><p className="eyebrow">ДЛИТЕЛЬНОСТЬ</p><h2>Ночные записи по дням</h2></div><span className="chart-legend"><i /> Сон</span></div>
+              {recentNights.length === 0 ? <div className="empty-state chart-empty"><span className="empty-symbol">⌁</span><h3>Пока недостаточно данных</h3><p>Когда появятся ночные записи, здесь отобразится их длительность по дням.</p></div> : <div className="bar-chart" role="img" aria-label="Длительность ночного сна за последние семь дней">
+                {recentSeven.map((item) => <div className="bar-column" key={item.date}><div className="bar-value">{item.duration === null ? '' : (item.duration / 60).toFixed(1).replace('.', ',') + ' ч'}</div><div className="bar-track"><div className={item.duration === null ? 'bar-fill empty' : 'bar-fill'} style={{ height: item.duration === null ? '0%' : Math.max(4, Math.min(100, item.duration / 600 * 100)) + '%' }} /></div><span>{dateLabel(item.date, { weekday: 'short' })}</span></div>)}
+              </div>}
+              <p className="chart-note">Пустой столбец означает, что запись за этот день не добавлена. График не оценивает качество сна.</p>
+            </section>
+            <section className="surface interpretation-surface"><div className="info-icon">i</div><div><h3>Как читать эти данные</h3><p>Средние значения описывают только внесённые записи. Они не показывают причины изменений и не являются медицинской оценкой. Для осмысленных выводов важно регулярно фиксировать сон и собственные ощущения.</p></div></section>
+          </section>}
+
+          {section === 'settings' && <section className="page-section">
+            <div className="page-heading"><div><p className="eyebrow">ПРИЛОЖЕНИЕ И ДАННЫЕ</p><h1>Настройки</h1><p className="page-description">Управление данными и информация о том, как работает Sleep OS.</p></div></div>
+            <section className="surface settings-group"><div className="surface-heading"><div><p className="eyebrow">РЕЗЕРВНОЕ КОПИРОВАНИЕ</p><h2>Твои данные — под твоим контролем</h2></div><span className="settings-symbol">↗</span></div><p className="settings-copy">Экспортируй записи в JSON, чтобы хранить отдельную копию. При восстановлении данные в текущем приложении будут заменены содержимым файла.</p><div className="backup-actions"><button type="button" className="button-primary" onClick={() => void exportBackup()}>Экспортировать данные</button><button type="button" className="button-secondary" onClick={() => importRef.current?.click()}>Импортировать копию</button><input ref={importRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={(event) => void importBackup(event.target.files?.[0])} /></div><p className="settings-footnote">Формат копии: JSON · Совместимость с резервными копиями Sleep OS версии 1.</p></section>
+            <section className="surface settings-group"><div className="surface-heading"><div><p className="eyebrow">КОНФИДЕНЦИАЛЬНОСТЬ</p><h2>Локальное хранение</h2></div><span className="settings-symbol">◈</span></div><p className="settings-copy">Записи сохраняются в локальной базе данных приложения на этом устройстве. В текущей версии аккаунта и облачной синхронизации нет.</p><div className="notice-inline"><strong>Важно для iPhone</strong><p>Safari и приложение, добавленное на экран «Домой», могут хранить данные отдельно. Если пользуешься установленной версией, добавляй новые записи именно через неё. Для переноса используй экспорт и импорт JSON.</p></div></section>
+            <section className="surface settings-group about-group"><div><p className="eyebrow">О ПРОЕКТЕ</p><h2>Sleep OS <span className="version-pill">0.1</span></h2><p className="settings-copy">Личный дневник сна и инструмент наблюдения за привычками. Не предназначен для диагностики, лечения или замены консультации специалиста.</p></div><div className="about-meta"><span>Язык интерфейса</span><strong>Русский</strong><span>Режим данных</span><strong>Локальный</strong></div></section>
+          </section>}
+
+          <footer className="page-footer"><span>SLEEP OS · PERSONAL BUILD</span><span>Наблюдение, а не медицинский инструмент.</span></footer>
+        </div>
+      </main>
+      <nav className="bottom-nav" aria-label="Основная навигация">
+        {nav.map((item) => <button key={item.id} type="button" className={section === item.id ? 'bottom-item active' : 'bottom-item'} onClick={() => { setSection(item.id); setNotice(''); }}><span>{item.icon}</span><small>{item.label}</small></button>)}
+      </nav>
+    </div>
   );
 }
