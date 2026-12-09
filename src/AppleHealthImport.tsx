@@ -37,7 +37,7 @@ export function AppleHealthImport() {
     [preview, source],
   );
   const previewDuplicateCount = useMemo(() => {
-    const candidates: Array<Pick<SleepSession, 'date' | 'kind' | 'startTime' | 'endTime'>> = [...existingSessions];
+    const candidates: Array<Pick<SleepSession, 'date' | 'kind' | 'startTime' | 'endTime' | 'startAt' | 'endAt'>> = [...existingSessions];
     let duplicates = 0;
     for (const item of selectedSessions) {
       if (candidates.some((candidate) => isNearDuplicateSleepSession(item, candidate))) duplicates++;
@@ -97,7 +97,9 @@ export function AppleHealthImport() {
       for (const item of selectedSessions) {
         const exact = candidates.some((candidate) =>
           candidate.date === item.date && candidate.kind === item.kind &&
-          candidate.startTime === item.startTime && candidate.endTime === item.endTime
+          ((candidate.startAt && candidate.endAt && item.startAt && item.endAt)
+            ? candidate.startAt === item.startAt && candidate.endAt === item.endAt
+            : !candidate.startAt && !candidate.endAt && candidate.startTime === item.startTime && candidate.endTime === item.endTime)
         );
         if (exact) {
           exactDuplicates++;
@@ -112,6 +114,8 @@ export function AppleHealthImport() {
           kind: item.kind,
           startTime: item.startTime,
           endTime: item.endTime,
+          startAt: item.startAt,
+          endAt: item.endAt,
           latencyMin: item.latencyMin,
           awakeMin: item.awakeMin,
           durationMin: item.durationMin,
