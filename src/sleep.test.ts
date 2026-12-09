@@ -26,6 +26,16 @@ describe('backup record validation', () => {
     expect(isSleepSession({ ...valid, date:'2026-02-31' })).toBe(false);
     expect(isSleepSession({ ...valid, durationMin:480 })).toBe(false);
   });
+  it('validates imported elapsed duration across a daylight-saving clock change', () => {
+    const springForward = {
+      ...valid, date:'2026-03-29', startTime:'01:30', endTime:'08:00',
+      startAt:'2026-03-29T00:30:00.000Z', endAt:'2026-03-29T06:00:00.000Z',
+      latencyMin:0, awakeMin:0, durationMin:330,
+    };
+    expect(isSleepSession(springForward)).toBe(true);
+    expect(isSleepSession({ ...springForward, durationMin:390 })).toBe(false);
+    expect(isSleepSession({ ...springForward, endAt:undefined })).toBe(false);
+  });
 });
 
 
@@ -41,6 +51,16 @@ describe('daily night summaries', () => {
       session('2026-12-09', '23:00', '03:00', 240),
       session('2026-12-09', '03:35', '07:00', 205),
     ])).toEqual([{ date: '2026-12-09', startTime: '23:00', endTime: '07:00', durationMin: 445, quality: null, rested: null }]);
+  });
+
+  it('uses absolute instants for summaries across a daylight-saving transition', () => {
+    const dstSession = {
+      ...session('2026-03-29', '01:30', '08:00', 330),
+      startAt:'2026-03-29T00:30:00.000Z', endAt:'2026-03-29T06:00:00.000Z',
+    };
+    expect(summarizeNightSessions([dstSession])).toEqual([{
+      date:'2026-03-29', startTime:'01:30', endTime:'08:00', durationMin:330, quality:null, rested:null,
+    }]);
   });
 
   it('does not double-count near-identical overlapping records', () => {
@@ -94,6 +114,12 @@ describe('near-duplicate sleep detection', () => {
       interval('2026-12-10', '23:50', '00:20'),
       interval('2026-12-10', '23:55', '00:25'),
     )).toBe(true);
+  });
+
+  it('compares imported sessions by absolute time across DST offsets', () => {
+    const first = { ...interval('2026-03-29', '01:30', '08:00'), startAt:'2026-03-29T00:30:00.000Z', endAt:'2026-03-29T06:00:00.000Z' };
+    const second = { ...interval('2026-03-29', '01:30', '08:00'), startAt:'2026-03-29T00:35:00.000Z', endAt:'2026-03-29T06:05:00.000Z' };
+    expect(isNearDuplicateSleepSession(first, second)).toBe(true);
   });
 
   it('does not compare night sleep with naps', () => {
