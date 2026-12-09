@@ -136,3 +136,30 @@ export function summarizeClockTimes(values: string[]): ClockTimeSummary | null {
   }
   return { averageTime, spreadMin: 1440 - largestGap, count: minutes.length };
 }
+
+export type SleepIntervalLike = Pick<SleepSession, 'date' | 'kind' | 'startTime' | 'endTime'>;
+
+/** Returns true when two records of the same kind describe substantially the same clock interval. */
+export function isNearDuplicateSleepSession(
+  first: SleepIntervalLike,
+  second: SleepIntervalLike,
+  overlapThreshold = 0.8,
+): boolean {
+  if (first.kind !== second.kind || overlapThreshold <= 0 || overlapThreshold > 1) return false;
+  const interval = (session: SleepIntervalLike) => {
+    const elapsed = minutesBetween(session.startTime, session.endTime, session.kind);
+    if (elapsed === null || !/^\\d{4}-\\d{2}-\\d{2}$/.test(session.date)) return null;
+    const dayStart = Date.UTC(
+      Number(session.date.slice(0, 4)),
+      Number(session.date.slice(5, 7)) - 1,
+      Number(session.date.slice(8, 10)),
+    ) / 60_000;
+    const endMinute = Number(session.endTime.slice(0, 2)) * 60 + Number(session.endTime.slice(3, 5));
+    const end = dayStart + endMinute;
+    return { start: end - elapsed, end, duration: elapsed };
+  };
+  const a = interval(first), b = interval(second);
+  if (!a || !b) return false;
+  const overlap = Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
+  return overlap / Math.min(a.duration, b.duration) >= overlapThreshold;
+}
