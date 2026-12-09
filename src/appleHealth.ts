@@ -207,7 +207,7 @@ export async function parseAppleHealthXmlStream(
     while (true) {
       const start = buffer.indexOf('<Record');
       if (start < 0) {
-        buffer = buffer.slice(-8);
+        buffer = buffer.slice(-32);
         return;
       }
       const end = buffer.indexOf('>', start + 7);
