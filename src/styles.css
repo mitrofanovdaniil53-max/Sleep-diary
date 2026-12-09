@@ -177,3 +177,21 @@
     color: #94a3b8;
   }
 }
+
+
+/* Analytics period selector and 30-day chart */
+.period-switch{display:inline-flex;align-items:center;gap:3px;padding:3px;border:1px solid #e4e7ec;border-radius:11px;background:#f5f7fa;flex-shrink:0}
+.period-switch button{min-height:31px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#667085;font:inherit;font-size:11px;cursor:pointer}
+.period-switch button.selected{background:#fff;color:#1557d6;font-weight:650;box-shadow:0 1px 4px #10182818}
+.chart-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.bar-chart.month-chart{grid-template-columns:repeat(30,minmax(14px,1fr));gap:6px;min-width:560px}
+.bar-chart.month-chart .bar-value{font-size:8px}
+.bar-chart.month-chart .bar-column>span{font-size:9px}
+@media(prefers-color-scheme:dark){
+  .period-switch{border-color:#30394a;background:#171e2b}
+  .period-switch button{color:#a7b2c4}
+  .period-switch button.selected{background:#26364f;color:#8fb4ff;box-shadow:none}
+}
+@media(max-width:600px){
+  .period-switch button{padding:0 9px}
+}
