@@ -218,7 +218,7 @@ export async function parseAppleHealthXmlStream(
       sawRecord = true;
       const interval = intervalFromRecord(buffer.slice(start + 7, end));
       if (interval) intervals.push(interval);
-      buffer = buffer.slice(end + 2);
+      buffer = buffer.slice(end + 1);
     }
   };
 
