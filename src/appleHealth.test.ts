@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAppleHealthXml } from './appleHealth';
+import { parseAppleHealthXml, parseAppleHealthXmlStream } from './appleHealth';
 
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <HealthData locale="en_US">
@@ -65,5 +65,59 @@ describe('Apple Health XML import', () => {
       sourceName: 'Watch & Phone', date: '2026-01-02', startTime: '22:00', endTime: '06:00',
       durationMin: 480, awakeMin: 0,
     });
+  });
+
+
+  it('produces the same result when XML arrives in small chunks', async () => {
+    const bytes = new TextEncoder().encode(xml);
+    const chunks: Uint8Array[] = [];
+    for (let offset = 0; offset < bytes.length; offset += 37) chunks.push(bytes.slice(offset, offset + 37));
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(chunk);
+        controller.close();
+      },
+    });
+    await expect(parseAppleHealthXmlStream(stream)).resolves.toEqual(parseAppleHealthXml(xml));
+  });
+
+  it('parses split tags and UTF-8 attributes', async () => {
+    const input = '<HealthData><Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Часы &amp; телефон" startDate="2026-01-01 22:00:00 +0300" endDate="2026-01-02 06:00:00 +0300" value="HKCategoryValueSleepAnalysisAsleep" /></HealthData>';
+    const bytes = new TextEncoder().encode(input);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let offset = 0; offset < bytes.length; offset += 5) controller.enqueue(bytes.slice(offset, offset + 5));
+        controller.close();
+      },
+    });
+    const result = await parseAppleHealthXmlStream(stream);
+    expect(result.sessions[0]).toMatchObject({
+      sourceName: 'Часы & телефон', date: '2026-01-02', startTime: '22:00', endTime: '06:00',
+      durationMin: 480,
+    });
+  });
+
+  it('reports progress while consuming the stream', async () => {
+    const bytes = new TextEncoder().encode(xml);
+    const progress: number[] = [];
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes.slice(0, 40));
+        controller.enqueue(bytes.slice(40));
+        controller.close();
+      },
+    });
+    await parseAppleHealthXmlStream(stream, (count) => progress.push(count));
+    expect(progress).toEqual([40, bytes.length]);
+  });
+
+  it('rejects a stream that is not an Apple Health export', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('<root/>'));
+        controller.close();
+      },
+    });
+    await expect(parseAppleHealthXmlStream(stream)).rejects.toThrow('не похож');
   });
 });
