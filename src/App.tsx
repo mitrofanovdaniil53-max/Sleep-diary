@@ -21,7 +21,7 @@ export function App() {
   const sessions = useLiveQuery(() => db.sessions.orderBy('date').reverse().toArray(), []) ?? [];
   const [section, setSection] = useState<Section>('overview');
   const [analyticsPeriod, setAnalyticsPeriod] = useState<7 | 30>(7);
-  const [archiveExpanded, setArchiveExpanded] = useState(true);
+  const [archiveExpanded, setArchiveExpanded] = useState(false);
   const [form, setForm] = useState(createDefaultForm);
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
@@ -83,6 +83,11 @@ export function App() {
   }
   function openDiary() {
     setSection('diary');
+    setNotice('');
+  }
+  function openDiaryArchive() {
+    setSection('diary');
+    setArchiveExpanded(true);
     setNotice('');
   }
   function resetForm() {
@@ -229,7 +234,7 @@ export function App() {
               <article className="stat-card"><span>КАЧЕСТВО ПО ОЩУЩЕНИЯМ</span><strong>{qualityMean === null ? '—' : qualityMean + ' / 5'}</strong><small>{rated.length ? 'По ' + rated.length + ' субъективным оценкам' : 'Оценки пока не указаны'}</small></article>
               <article className="stat-card"><span>ЗАПИСЕЙ В ДНЕВНИКЕ</span><strong>{sessions.length}</strong><small>{nights.length} ночных · {sessions.length - nights.length} дневных</small></article>
             </div>
-            <div className="section-title-row"><div><p className="eyebrow">ИСТОРИЯ</p><h2>Недавние записи</h2></div><button className="text-link" type="button" onClick={() => setSection('diary')}>Весь дневник →</button></div>
+            <div className="section-title-row"><div><p className="eyebrow">ИСТОРИЯ</p><h2>Недавние записи</h2></div><button className="text-link" type="button" onClick={openDiaryArchive}>Весь дневник →</button></div>
             <div className="surface recent-surface">
               {latest.length === 0 ? <div className="empty-state"><span className="empty-symbol">◷</span><h3>Здесь появится твоя история</h3><p>Добавь первую запись, чтобы начать наблюдать за своим сном.</p><button className="button-secondary" type="button" onClick={openDiary}>Добавить первую запись</button></div> :
                 latest.map((item) => <article className="recent-row" key={item.id}>
