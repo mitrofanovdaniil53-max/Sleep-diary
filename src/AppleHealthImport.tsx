@@ -8,8 +8,6 @@ interface ImportPreview {
   sources: string[];
 }
 
-const MAX_XML_BYTES = 100 * 1024 * 1024;
-
 function formatDate(value: string): string {
   return new Date(value + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
 }
@@ -19,7 +17,8 @@ export function AppleHealthImport() {
   const [source, setSource] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);\n  const [progress, setProgress] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
 
   const selectedSessions = useMemo(
     () => preview?.sessions.filter((item) => item.sourceName === source) ?? [],
@@ -32,19 +31,26 @@ export function AppleHealthImport() {
     setError('');
     setMessage('');
     setPreview(null);
+    setProgress('');
     if (!file) return;
-    if (file.size > MAX_XML_BYTES) {
-      setError('Файл больше 100 МБ. Для этой версии нужен export.xml меньшего размера.');
-      return;
-    }
     setBusy(true);
     try {
-      const parsed = parseAppleHealthXml(await file.text());
+      let lastReported = 0;
+      const parsed = await parseAppleHealthXmlStream(file.stream(), (bytesRead) => {
+        if (bytesRead - lastReported >= 5 * 1024 * 1024 || bytesRead === file.size) {
+          lastReported = bytesRead;
+          const readMb = (bytesRead / (1024 * 1024)).toFixed(1);
+          const totalMb = (file.size / (1024 * 1024)).toFixed(1);
+          setProgress('Прочитано ' + readMb + ' из ' + totalMb + ' МБ');
+        }
+      });
       setPreview(parsed);
       const watchSource = parsed.sources.find((item) => /watch/i.test(item));
       setSource(watchSource ?? parsed.sources[0] ?? '');
+      setProgress('Файл обработан');
     } catch (reason) {
-      setProgress('');\n      setError(reason instanceof Error ? reason.message : 'Не удалось прочитать файл.');
+      setProgress('');
+      setError(reason instanceof Error ? reason.message : 'Не удалось прочитать файл.');
     } finally {
       setBusy(false);
     }
@@ -100,7 +106,7 @@ export function AppleHealthImport() {
       </div>
       <p className="settings-copy">Выбери файл export.xml из экспорта приложения «Здоровье». Sleep OS обработает его прямо на устройстве: на сервер файл не отправляется.</p>
       <label className="apple-file-picker">
-        <span>{busy ? progress || 'Обработка файла…' : 'Выбрать export.xml'}</span>
+        <span>{busy ? progress || 'Обработка файла…' : progress || 'Выбрать export.xml'}</span>
         <input type="file" accept=".xml,text/xml,application/xml" onChange={(event) => void readFile(event)} disabled={busy} />
       </label>
       <p className="settings-footnote">Если у тебя ZIP-архив, сначала открой его в приложении «Файлы» и извлеки export.xml. Файл читается частями прямо на устройстве; медицинские данные не отправляются на сервер.</p>
