@@ -6,6 +6,8 @@ export interface AppleHealthSleepDraft {
   kind: SessionKind;
   startTime: string;
   endTime: string;
+  startAt: string;
+  endAt: string;
   latencyMin: number;
   awakeMin: number;
   durationMin: number;
@@ -132,6 +134,8 @@ function mergeBySource(intervals: SleepInterval[]): AppleHealthSleepDraft[] {
           kind,
           startTime: first.startDate.slice(11, 16),
           endTime: last.endDate.slice(11, 16),
+          startAt: new Date(startMs).toISOString(),
+          endAt: new Date(endMs).toISOString(),
           latencyMin: 0,
           awakeMin: Math.max(0, spanMin - durationMin),
           durationMin,
