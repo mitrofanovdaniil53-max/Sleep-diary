@@ -137,13 +137,18 @@ export function App() {
       return;
     }
     const now = new Date().toISOString();
+    const existing = editingId !== null ? await db.sessions.get(editingId) : undefined;
+    const preserveElapsedTime = Boolean(existing?.startAt && existing.endAt &&
+      existing.date === form.date && existing.kind === form.kind &&
+      existing.startTime === form.startTime && existing.endTime === form.endTime &&
+      existing.latencyMin === latencyMin && existing.awakeMin === awakeMin);
     const record: SleepSession = {
       date: form.date, kind: form.kind, startTime: form.startTime, endTime: form.endTime,
-      latencyMin, awakeMin, durationMin, quality, rested, note: form.note.trim(),
-      createdAt: now, updatedAt: now,
+      ...(preserveElapsedTime ? { startAt: existing?.startAt, endAt: existing?.endAt } : {}),
+      latencyMin, awakeMin, durationMin: preserveElapsedTime && existing ? existing.durationMin : durationMin,
+      quality, rested, note: form.note.trim(), createdAt: now, updatedAt: now,
     };
     if (editingId !== null) {
-      const existing = await db.sessions.get(editingId);
       await db.sessions.update(editingId, { ...record, createdAt: existing?.createdAt ?? now });
       setNotice('Запись обновлена.');
     } else {
