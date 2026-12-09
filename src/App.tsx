@@ -65,6 +65,15 @@ export function App() {
   const average = recentNights.length ? Math.round(recentNights.reduce((sum, item) => sum + item.durationMin, 0) / recentNights.length) : null;
   const rated = recentNights.filter((item) => item.quality !== null);
   const qualityMean = rated.length ? (rated.reduce((sum, item) => sum + (item.quality ?? 0), 0) / rated.length).toFixed(1) : null;
+  const latestNight = nightSummaries.find((item) => item.date <= currentDate) ?? null;
+  const recentBedtimeStats = useMemo(
+    () => recentNights.length >= 2 ? summarizeClockTimes(recentNights.map((item) => item.startTime)) : null,
+    [recentNights],
+  );
+  const recentWakeTimeStats = useMemo(
+    () => recentNights.length >= 2 ? summarizeClockTimes(recentNights.map((item) => item.endTime)) : null,
+    [recentNights],
+  );
   const analyticsSeries = useMemo(() => {
     const result: { date: string; duration: number | null }[] = [];
     for (let offset = analyticsPeriod - 1; offset >= 0; offset--) {
@@ -287,6 +296,26 @@ export function App() {
               <article className="stat-card featured"><span>СРЕДНЯЯ ДЛИТЕЛЬНОСТЬ</span><strong>{average === null ? '—' : formatDuration(average)}</strong><small>{average === null ? 'Недостаточно данных' : 'Среднее по внесённым ночным записям'}</small></article>
               <article className="stat-card"><span>КАЧЕСТВО ПО ОЩУЩЕНИЯМ</span><strong>{qualityMean === null ? '—' : qualityMean + ' / 5'}</strong><small>{rated.length ? 'По ' + rated.length + ' субъективным оценкам' : 'Оценки пока не указаны'}</small></article>
               <article className="stat-card"><span>ЗАПИСЕЙ В ДНЕВНИКЕ</span><strong>{sessions.length}</strong><small>{nights.length} ночных · {sessions.length - nights.length} дневных</small></article>
+            </div>
+            <div className="overview-detail-grid">
+              <article className="surface overview-detail-card">
+                <div className="overview-detail-heading"><span className="eyebrow">ПОСЛЕДНЯЯ НОЧНАЯ ЗАПИСЬ</span><button className="text-link" type="button" onClick={openDiaryArchive}>Дневник →</button></div>
+                {latestNight ? <>
+                  <strong className="overview-detail-value">{formatDuration(latestNight.durationMin)}</strong>
+                  <span className="overview-detail-date">{dateLabel(latestNight.date, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                  <div className="overview-detail-meta"><span>{latestNight.startTime} — {latestNight.endTime}</span><span>{latestNight.quality === null ? 'Оценка не указана' : 'Качество: ' + latestNight.quality + ' / 5'}</span></div>
+                </> : <div className="overview-detail-empty"><strong>Ночной записи пока нет</strong><span>Добавь сон вручную или импортируй историю из Apple Health.</span></div>}
+              </article>
+              <article className="surface overview-detail-card">
+                <div className="overview-detail-heading"><span className="eyebrow">ВРЕМЯ СНА / 7 ДНЕЙ</span><button className="text-link" type="button" onClick={() => setSection('insights')}>Аналитика →</button></div>
+                {recentBedtimeStats && recentWakeTimeStats ? <>
+                  <div className="overview-time-pair">
+                    <div><span>Отбой</span><strong>{recentBedtimeStats.averageTime}</strong><small>Разброс {formatDuration(recentBedtimeStats.spreadMin)}</small></div>
+                    <div><span>Подъём</span><strong>{recentWakeTimeStats.averageTime}</strong><small>Разброс {formatDuration(recentWakeTimeStats.spreadMin)}</small></div>
+                  </div>
+                  <span className="overview-detail-date">По {recentNights.length} ночным записям</span>
+                </> : <div className="overview-detail-empty"><strong>{recentNights.length === 1 ? 'Пока одна ночная запись' : 'Пока недостаточно данных'}</strong><span>Для сводки времени отбоя и подъёма нужны минимум две записи за последние 7 дней.</span></div>}
+              </article>
             </div>
             <div className="section-title-row"><div><p className="eyebrow">ИСТОРИЯ</p><h2>Недавние записи</h2></div><button className="text-link" type="button" onClick={openDiaryArchive}>Весь дневник →</button></div>
             <div className="surface recent-surface">
