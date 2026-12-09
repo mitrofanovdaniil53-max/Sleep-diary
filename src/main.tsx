@@ -4,11 +4,54 @@ import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import './styles.css';
 
+let swRegistration: ServiceWorkerRegistration | undefined;
+
+function emitUpdateStatus(status: string) {
+  window.dispatchEvent(new CustomEvent('sleep-os:update-status', { detail: status }));
+}
+
 const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {
+    emitUpdateStatus('Доступно обновление. Нажми «Обновить» в уведомлении.');
     window.dispatchEvent(new Event('sleep-os:update-ready'));
   },
+  onRegisteredSW(_swUrl, registration) {
+    if (!registration) return;
+    swRegistration = registration;
+
+    const checkWhenVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void registration.update().catch(() => {
+          emitUpdateStatus('Не удалось проверить обновления. Проверь подключение к интернету.');
+        });
+      }
+    };
+
+    window.setInterval(checkWhenVisible, 60 * 60 * 1000);
+    document.addEventListener('visibilitychange', checkWhenVisible);
+  },
+  onRegisterError() {
+    emitUpdateStatus('Не удалось подключить механизм обновления. Проверь подключение к интернету.');
+  },
+});
+
+window.addEventListener('sleep-os:check-update', () => {
+  void (async () => {
+    emitUpdateStatus('Проверяю наличие новой версии…');
+    try {
+      const registration = swRegistration ?? await navigator.serviceWorker.getRegistration();
+      if (!registration) {
+        emitUpdateStatus('Механизм обновления пока не зарегистрирован. Перезапусти приложение и повтори проверку.');
+        return;
+      }
+      swRegistration = registration;
+      await registration.update();
+      emitUpdateStatus('Проверка завершена. Если найдена новая версия, появится уведомление с кнопкой «Обновить».');
+    } catch {
+      emitUpdateStatus('Не удалось проверить обновления. Проверь подключение к интернету.');
+    }
+  })();
 });
 
 function Root() {
