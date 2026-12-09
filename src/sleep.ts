@@ -43,6 +43,66 @@ export function isSleepSession(value: unknown): value is SleepSession {
     typeof item.updatedAt === 'string' && Number.isFinite(Date.parse(item.updatedAt));
 }
 
+
+export interface DailyNightSummary {
+  date: string;
+  startTime: string;
+  endTime: string;
+  durationMin: number;
+  quality: number | null;
+  rested: number | null;
+}
+
+/** Combines night segments ending on the same calendar date and suppresses near-identical overlapping imports. */
+export function summarizeNightSessions(sessions: SleepSession[]): DailyNightSummary[] {
+  const groups = new Map<string, SleepSession[]>();
+  for (const session of sessions) {
+    if (session.kind !== 'night') continue;
+    const group = groups.get(session.date) ?? [];
+    group.push(session);
+    groups.set(session.date, group);
+  }
+
+  const summaries: DailyNightSummary[] = [];
+  for (const [date, group] of groups) {
+    const dayStart = Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 60_000;
+    const intervals = group.flatMap((session) => {
+      const elapsed = minutesBetween(session.startTime, session.endTime, 'night');
+      if (elapsed === null) return [];
+      const endMinute = Number(session.endTime.slice(0, 2)) * 60 + Number(session.endTime.slice(3, 5));
+      const end = dayStart + endMinute;
+      return [{ session, start: end - elapsed, end, span: elapsed }];
+    }).sort((a, b) => a.start - b.start);
+
+    const unique: typeof intervals = [];
+    for (const interval of intervals) {
+      const duplicateIndex = unique.findIndex((existing) => {
+        const overlap = Math.max(0, Math.min(existing.end, interval.end) - Math.max(existing.start, interval.start));
+        return overlap / Math.min(existing.span, interval.span) >= 0.8;
+      });
+      if (duplicateIndex < 0) unique.push(interval);
+      else if (interval.session.durationMin > unique[duplicateIndex].session.durationMin) unique[duplicateIndex] = interval;
+    }
+    if (unique.length === 0) continue;
+
+    const firstStart = Math.min(...unique.map((item) => item.start));
+    const lastEnd = Math.max(...unique.map((item) => item.end));
+    const clock = (absoluteMinute: number) => {
+      const minute = ((absoluteMinute % 1440) + 1440) % 1440;
+      return String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
+    };
+    summaries.push({
+      date,
+      startTime: clock(firstStart),
+      endTime: clock(lastEnd),
+      durationMin: unique.reduce((sum, item) => sum + item.session.durationMin, 0),
+      quality: group.find((item) => item.quality !== null)?.quality ?? null,
+      rested: group.find((item) => item.rested !== null)?.rested ?? null,
+    });
+  }
+  return summaries.sort((a, b) => b.date.localeCompare(a.date));
+}
+
 export interface ClockTimeSummary {
   averageTime: string | null;
   spreadMin: number;
