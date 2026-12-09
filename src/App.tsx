@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type SessionKind, type SleepSession } from './db';
-import { calculateSleepDuration, formatDuration, isSleepSession, summarizeClockTimes } from './sleep';
+import { calculateSleepDuration, formatDuration, isSleepSession, summarizeClockTimes, summarizeNightSessions } from './sleep';
 import { AppleHealthImport } from './AppleHealthImport';
 
 type Section = 'overview' | 'diary' | 'insights' | 'settings';
@@ -28,13 +28,14 @@ export function App() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const nights = useMemo(() => sessions.filter((item) => item.kind === 'night'), [sessions]);
+  const nightSummaries = useMemo(() => summarizeNightSessions(nights), [nights]);
   const currentDate = today();
   const recentNights = useMemo(() => {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - 6);
     const cutoffDate = new Date(cutoff.getTime() - cutoff.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    return nights.filter((item) => item.date >= cutoffDate && item.date <= currentDate);
-  }, [nights, currentDate]);
+    return nightSummaries.filter((item) => item.date >= cutoffDate && item.date <= currentDate);
+  }, [nightSummaries, currentDate]);
   const average = recentNights.length ? Math.round(recentNights.reduce((sum, item) => sum + item.durationMin, 0) / recentNights.length) : null;
   const rated = recentNights.filter((item) => item.quality !== null);
   const qualityMean = rated.length ? (rated.reduce((sum, item) => sum + (item.quality ?? 0), 0) / rated.length).toFixed(1) : null;
@@ -44,15 +45,15 @@ export function App() {
       const d = new Date();
       d.setDate(d.getDate() - offset);
       const key = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-      const record = nights.find((item) => item.date === key);
+      const record = nightSummaries.find((item) => item.date === key);
       result.push({ date: key, duration: record?.durationMin ?? null });
     }
     return result;
-  }, [nights, analyticsPeriod]);
+  }, [nightSummaries, analyticsPeriod]);
   const analyticsStartDate = analyticsSeries[0]?.date ?? currentDate;
   const analyticsNights = useMemo(
-    () => nights.filter((item) => item.date >= analyticsStartDate && item.date <= currentDate),
-    [nights, analyticsStartDate, currentDate],
+    () => nightSummaries.filter((item) => item.date >= analyticsStartDate && item.date <= currentDate),
+    [nightSummaries, analyticsStartDate, currentDate],
   );
   const analyticsRated = analyticsNights.filter((item) => item.quality !== null);
   const analyticsAverage = analyticsNights.length
