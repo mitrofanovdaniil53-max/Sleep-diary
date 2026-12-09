@@ -1,0 +1,13 @@
+{
+  "id":"/",
+  "name":"Sleep OS",
+  "short_name":"Sleep OS",
+  "description":"Личный дневник сна",
+  "lang":"ru",
+  "start_url":"/",
+  "scope":"/",
+  "display":"standalone",
+  "background_color":"#101210",
+  "theme_color":"#101210",
+  "icons":[{"src":"/icons/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
