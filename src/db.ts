@@ -6,6 +6,9 @@ export interface SleepSession {
   kind: SessionKind;
   startTime: string;
   endTime: string;
+  /** Absolute instants for imported records; absent on legacy and manually entered sessions. */
+  startAt?: string;
+  endAt?: string;
   latencyMin: number;
   awakeMin: number;
   durationMin: number;
