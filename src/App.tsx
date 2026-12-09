@@ -156,6 +156,7 @@ export function App() {
       setNotice('Запись сохранена на этом устройстве.');
     }
     resetForm();
+    setArchiveExpanded(true);
     setSection('diary');
   }
   function editSession(item: SleepSession) {
@@ -355,7 +356,7 @@ export function App() {
             </div>
             <section className="surface chart-surface">
               <div className="surface-heading"><div><p className="eyebrow">ДЛИТЕЛЬНОСТЬ</p><h2>Ночные записи по дням</h2></div><span className="chart-legend"><i /> Сон</span></div>
-              {analyticsNights.length === 0 ? <div className="empty-state chart-empty"><span className="empty-symbol">⌁</span><h3>Пока недостаточно данных</h3><p>Когда появятся ночные записи, здесь отобразится их длительность по дням.</p></div> : <div className={analyticsPeriod === 30 ? 'chart-scroll month-chart-scroll' : 'chart-scroll'}><div className={analyticsPeriod === 30 ? 'bar-chart month-chart' : 'bar-chart'} role="img" aria-label={`Длительность ночного сна за последние ${analyticsPeriod} дней`}>
+              {analyticsNights.length === 0 ? <div className="empty-state chart-empty"><span className="empty-symbol">⌁</span><h3>Пока недостаточно данных</h3><p>Добавь первую ночную запись или импортируй историю из Apple Health, чтобы увидеть динамику сна.</p><button className="button-secondary" type="button" onClick={openDiary}>Добавить запись</button></div> : <div className={analyticsPeriod === 30 ? 'chart-scroll month-chart-scroll' : 'chart-scroll'}><div className={analyticsPeriod === 30 ? 'bar-chart month-chart' : 'bar-chart'} role="img" aria-label={`Длительность ночного сна за последние ${analyticsPeriod} дней`}>
                 {analyticsSeries.map((item) => <div className="bar-column" key={item.date}><div className="bar-value">{item.duration === null ? '' : (item.duration / 60).toFixed(1).replace('.', ',') + ' ч'}</div><div className="bar-track"><div className={item.duration === null ? 'bar-fill empty' : 'bar-fill'} style={{ height: item.duration === null ? '0%' : Math.max(4, Math.min(100, item.duration / 600 * 100)) + '%' }} /></div><span>{analyticsPeriod === 7 ? dateLabel(item.date, { weekday: 'short' }) : dateLabel(item.date, { day: 'numeric' })}</span></div>)}
               </div></div>}
               <p className="chart-note">Пустой столбец означает, что запись за этот день не добавлена. График не оценивает качество сна.</p>
