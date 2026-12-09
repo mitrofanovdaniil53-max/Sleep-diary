@@ -260,6 +260,7 @@ export function App() {
                     <label className="field"><span>Засыпание, мин <em>необязательно</em></span><input type="number" min="0" max="720" value={form.latencyMin} onChange={(event) => update('latencyMin', event.target.value)} /></label>
                     <label className="field"><span>Бодрствование ночью, мин <em>необязательно</em></span><input type="number" min="0" max="720" value={form.awakeMin} onChange={(event) => update('awakeMin', event.target.value)} /></label>
                   </div>
+                  <p className="field-hint">Если не знаешь точные значения, оставь поля пустыми: при расчёте они будут приняты за 0 минут.</p>
                   <div className="duration-preview"><span>Расчётная длительность сна</span><strong>{previewDuration === null ? (!form.startTime || !form.endTime ? 'Укажи время' : 'Проверь время') : formatDuration(previewDuration)}</strong></div>
                   <div className="field-row">
                     <label className="field"><span>Качество сна</span><select value={form.quality} onChange={(event) => update('quality', event.target.value)}><option value="">Не указывать</option>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} / 5</option>)}</select></label>
