@@ -63,6 +63,16 @@ describe('daily night summaries', () => {
     }]);
   });
 
+  it('uses a consistent time basis when legacy and imported records share a date', () => {
+    const legacy = session('2026-03-29', '01:30', '08:00', 330);
+    const imported = {
+      ...legacy, startAt:'2026-03-29T00:30:00.000Z', endAt:'2026-03-29T06:00:00.000Z',
+    };
+    expect(summarizeNightSessions([legacy, imported])).toEqual([{
+      date:'2026-03-29', startTime:'01:30', endTime:'08:00', durationMin:330, quality:null, rested:null,
+    }]);
+  });
+
   it('does not double-count near-identical overlapping records', () => {
     expect(summarizeNightSessions([
       session('2026-12-09', '21:51', '06:00', 477),
