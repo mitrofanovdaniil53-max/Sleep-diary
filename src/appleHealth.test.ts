@@ -20,8 +20,8 @@ describe('Apple Health XML import', () => {
       date: '2026-12-08',
       startTime: '23:00',
       endTime: '07:00',
-      durationMin: 390,
-      awakeMin: 90,
+      durationMin: 450,
+      awakeMin: 30,
       latencyMin: 0,
     });
   });
