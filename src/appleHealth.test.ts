@@ -5,9 +5,11 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <HealthData locale="en_US">
   <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-12-07 23:00:00 +0300" endDate="2026-12-08 02:00:00 +0300" value="HKCategoryValueSleepAnalysisAsleepCore"/>
   <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-12-08 02:30:00 +0300" endDate="2026-12-08 07:00:00 +0300" value="HKCategoryValueSleepAnalysisAsleepDeep"/>
+  <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-12-08 00:30:00 +0300" endDate="2026-12-08 01:30:00 +0300" value="HKCategoryValueSleepAnalysisAsleepREM"/>
   <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="iPhone" startDate="2026-12-08 00:00:00 +0300" endDate="2026-12-08 06:00:00 +0300" value="HKCategoryValueSleepAnalysisAsleepUnspecified"/>
   <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-12-08 14:00:00 +0300" endDate="2026-12-08 14:30:00 +0300" value="HKCategoryValueSleepAnalysisAsleepUnspecified"/>
   <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-12-08 03:00:00 +0300" endDate="2026-12-08 04:00:00 +0300" value="HKCategoryValueSleepAnalysisAwake"/>
+  <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="2026-12-08 22:00:00 +0300" endDate="2026-12-09 07:00:00 +0300" value="HKCategoryValueSleepAnalysisInBed"/>
   <Record type="HKQuantityTypeIdentifierHeartRate" sourceName="Apple Watch" startDate="2026-12-08 03:00:00 +0300" endDate="2026-12-08 03:01:00 +0300" value="60"/>
 </HealthData>`;
 
