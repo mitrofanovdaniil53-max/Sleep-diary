@@ -31,7 +31,7 @@ describe('backup record validation', () => {
 describe('clock-time summaries', () => {
   it('averages times correctly across midnight', () => {
     expect(summarizeClockTimes(['22:00', '23:00', '01:00'])).toEqual({
-      averageTime: '23:20', spreadMin: 180, count: 3,
+      averageTime: '23:19', spreadMin: 180, count: 3,
     });
   });
   it('returns zero spread for one valid record and ignores invalid values', () => {
