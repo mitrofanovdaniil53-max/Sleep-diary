@@ -377,3 +377,20 @@
 .diary-kind-filter button.selected{background:var(--accent-soft);color:var(--accent);font-weight:650}
 .diary-result-count{color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
 @media(max-width:480px){.diary-tools{padding:10px}.diary-filter-row{align-items:flex-start;flex-direction:column}.diary-kind-filter{width:100%}.diary-kind-filter button{flex:1;padding-inline:5px}.diary-result-count{align-self:flex-end}}
+
+
+/* Expandable diary record details */
+.session-extra{margin-top:8px}
+.session-extra summary{display:inline-flex;align-items:center;gap:6px;min-height:27px;color:var(--accent);font-size:10px;font-weight:650;cursor:pointer;list-style:none}
+.session-extra summary::-webkit-details-marker{display:none}
+.session-extra summary::after{content:"＋";font-size:13px;line-height:1}
+.session-extra[open] summary::after{content:"−"}
+.session-extra-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--surface-soft)}
+.session-extra-grid>div{display:grid;gap:4px;min-width:0}
+.session-extra-grid span{color:var(--muted);font-size:9px}
+.session-extra-grid strong{color:var(--text);font-size:11px;font-weight:650}
+.session-main .session-note{margin:10px 0 0;padding-top:9px;border-top:1px solid var(--line);color:var(--soft);font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+@media(max-width:480px){
+  .session-extra-grid{gap:9px 10px;padding:10px}
+  .session-extra-grid strong{font-size:10px}
+}
