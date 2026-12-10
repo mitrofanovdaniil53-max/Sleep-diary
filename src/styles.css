@@ -362,3 +362,18 @@
 .overview-time-pair strong{color:var(--text);font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}
 .overview-time-pair small{color:var(--muted);font-size:10px}
 @media(max-width:700px){.overview-detail-grid{grid-template-columns:1fr;gap:10px}.overview-detail-card{padding:15px}.overview-detail-value{font-size:27px}}
+
+
+/* Diary archive search and type filters */
+.diary-tools{display:grid;gap:11px;margin:0 0 12px;padding:13px;border:1px solid var(--line);border-radius:13px;background:var(--surface-soft)}
+.diary-search{display:flex;align-items:center;gap:9px;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted)}
+.diary-search>span:not(.visually-hidden){font-size:20px;line-height:1}
+.diary-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font-size:12px}
+.diary-search input::placeholder{color:var(--muted);opacity:.85}
+.diary-search:focus-within{border-color:var(--accent);outline:2px solid var(--accent-soft)}
+.diary-filter-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.diary-kind-filter{display:inline-flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.diary-kind-filter button{min-height:30px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--muted);font-size:10px}
+.diary-kind-filter button.selected{background:var(--accent-soft);color:var(--accent);font-weight:650}
+.diary-result-count{color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
+@media(max-width:480px){.diary-tools{padding:10px}.diary-filter-row{align-items:flex-start;flex-direction:column}.diary-kind-filter{width:100%}.diary-kind-filter button{flex:1;padding-inline:5px}.diary-result-count{align-self:flex-end}}
