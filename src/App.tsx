@@ -27,6 +27,8 @@ export function App() {
   const [section, setSection] = useState<Section>('overview');
   const [analyticsPeriod, setAnalyticsPeriod] = useState<7 | 30>(7);
   const [archiveExpanded, setArchiveExpanded] = useState(false);
+  const [diaryQuery, setDiaryQuery] = useState('');
+  const [diaryKindFilter, setDiaryKindFilter] = useState<'all' | SessionKind>('all');
   const [form, setForm] = useState(createDefaultForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formError, setFormError] = useState('');
@@ -106,6 +108,20 @@ export function App() {
     [analyticsNights],
   );
   const latest = sessions.slice(0, 3);
+  const filteredSessions = useMemo(() => {
+    const query = diaryQuery.trim().toLocaleLowerCase('ru-RU');
+    return sessions.filter((item) => {
+      if (diaryKindFilter !== 'all' && item.kind !== diaryKindFilter) return false;
+      if (!query) return true;
+      const searchable = [
+        item.date, item.startTime, item.endTime, item.note,
+        item.kind === 'night' ? 'ночной ночной сон' : 'дневной дневной сон',
+        item.quality === null ? '' : String(item.quality),
+        item.rested === null ? '' : String(item.rested),
+      ].join(' ').toLocaleLowerCase('ru-RU');
+      return searchable.includes(query);
+    });
+  }, [sessions, diaryQuery, diaryKindFilter]);
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -367,11 +383,26 @@ export function App() {
               </section>
               <section className="surface history-surface">
                 <div className="surface-heading"><div><p className="eyebrow">АРХИВ</p><h2>Все записи</h2></div><div className="archive-heading-actions"><span className="muted-meta">{sessions.length} {sessions.length === 1 ? 'запись' : 'записей'}</span><button className="archive-toggle" type="button" aria-expanded={archiveExpanded} onClick={() => setArchiveExpanded((expanded) => !expanded)}>{archiveExpanded ? 'Свернуть' : 'Развернуть'} <span aria-hidden="true">{archiveExpanded ? '⌃' : '⌄'}</span></button></div></div>
-                {archiveExpanded && (sessions.length === 0 ? <div className="empty-state compact-empty"><span className="empty-symbol">◷</span><h3>Записей пока нет</h3><p>Сохранённые наблюдения будут отображаться здесь.</p></div> : <div className="session-list">{sessions.map((item) => <article className="session-row" key={item.id}>
-                  <div className="date-chip"><strong>{dateLabel(item.date, { day: '2-digit' })}</strong><span>{dateLabel(item.date, { month: 'short' })}</span></div>
-                  <div className="session-main"><strong>{item.kind === 'night' ? 'Ночной сон' : 'Дневной сон'}</strong><small>{item.startTime} — {item.endTime} · {formatDuration(item.durationMin)}</small><small>Качество: {ratingLabel(item.quality)} · Самочувствие: {ratingLabel(item.rested)}</small>{item.note && <p>{item.note}</p>}</div>
-                  <div className="row-actions"><button className="icon-button" type="button" onClick={() => editSession(item)} aria-label="Изменить запись">↗</button><button className="icon-button" type="button" onClick={() => deleteSession(item)} aria-label="Удалить запись">×</button></div>
-                </article>)}</div>)}
+                {archiveExpanded && <>
+                  {sessions.length > 0 && <div className="diary-tools">
+                    <label className="diary-search"><span className="visually-hidden">Поиск по дневнику</span><span aria-hidden="true">⌕</span><input type="search" value={diaryQuery} onChange={(event) => setDiaryQuery(event.target.value)} placeholder="Поиск по дате, времени или заметке" /></label>
+                    <div className="diary-filter-row">
+                      <div className="diary-kind-filter" role="group" aria-label="Тип записей">
+                        <button type="button" className={diaryKindFilter === 'all' ? 'selected' : ''} aria-pressed={diaryKindFilter === 'all'} onClick={() => setDiaryKindFilter('all')}>Все</button>
+                        <button type="button" className={diaryKindFilter === 'night' ? 'selected' : ''} aria-pressed={diaryKindFilter === 'night'} onClick={() => setDiaryKindFilter('night')}>Ночные</button>
+                        <button type="button" className={diaryKindFilter === 'nap' ? 'selected' : ''} aria-pressed={diaryKindFilter === 'nap'} onClick={() => setDiaryKindFilter('nap')}>Дневные</button>
+                      </div>
+                      <span className="diary-result-count">Показано {filteredSessions.length} из {sessions.length}</span>
+                    </div>
+                  </div>}
+                  {sessions.length === 0 ? <div className="empty-state compact-empty"><span className="empty-symbol">◷</span><h3>Записей пока нет</h3><p>Сохранённые наблюдения будут отображаться здесь.</p></div> :
+                    filteredSessions.length === 0 ? <div className="empty-state compact-empty"><span className="empty-symbol">⌕</span><h3>Ничего не найдено</h3><p>Измени запрос или сбрось фильтры, чтобы увидеть записи.</p><button className="button-secondary" type="button" onClick={() => { setDiaryQuery(''); setDiaryKindFilter('all'); }}>Сбросить фильтры</button></div> :
+                    <div className="session-list">{filteredSessions.map((item) => <article className="session-row" key={item.id}>
+                      <div className="date-chip"><strong>{dateLabel(item.date, { day: '2-digit' })}</strong><span>{dateLabel(item.date, { month: 'short' })}</span></div>
+                      <div className="session-main"><strong>{item.kind === 'night' ? 'Ночной сон' : 'Дневной сон'}</strong><small>{item.startTime} — {item.endTime} · {formatDuration(item.durationMin)}</small><small>Качество: {ratingLabel(item.quality)} · Самочувствие: {ratingLabel(item.rested)}</small>{item.note && <p>{item.note}</p>}</div>
+                      <div className="row-actions"><button className="icon-button" type="button" onClick={() => editSession(item)} aria-label="Изменить запись">↗</button><button className="icon-button" type="button" onClick={() => deleteSession(item)} aria-label="Удалить запись">×</button></div>
+                    </article>)}</div>}
+                </>}
               </section>
             </div>
           </section>}
