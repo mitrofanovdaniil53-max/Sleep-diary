@@ -399,7 +399,20 @@ export function App() {
                     filteredSessions.length === 0 ? <div className="empty-state compact-empty"><span className="empty-symbol">⌕</span><h3>Ничего не найдено</h3><p>Измени запрос или сбрось фильтры, чтобы увидеть записи.</p><button className="button-secondary" type="button" onClick={() => { setDiaryQuery(''); setDiaryKindFilter('all'); }}>Сбросить фильтры</button></div> :
                     <div className="session-list">{filteredSessions.map((item) => <article className="session-row" key={item.id}>
                       <div className="date-chip"><strong>{dateLabel(item.date, { day: '2-digit' })}</strong><span>{dateLabel(item.date, { month: 'short' })}</span></div>
-                      <div className="session-main"><strong>{item.kind === 'night' ? 'Ночной сон' : 'Дневной сон'}</strong><small>{item.startTime} — {item.endTime} · {formatDuration(item.durationMin)}</small><small>Качество: {ratingLabel(item.quality)} · Самочувствие: {ratingLabel(item.rested)}</small>{item.note && <p>{item.note}</p>}</div>
+                      <div className="session-main">
+                        <strong>{item.kind === 'night' ? 'Ночной сон' : 'Дневной сон'}</strong>
+                        <small>{item.startTime} — {item.endTime} · {formatDuration(item.durationMin)}</small>
+                        <details className="session-extra">
+                          <summary>Подробности</summary>
+                          <div className="session-extra-grid">
+                            <div><span>Качество</span><strong>{ratingLabel(item.quality)}</strong></div>
+                            <div><span>Самочувствие</span><strong>{ratingLabel(item.rested)}</strong></div>
+                            <div><span>Засыпание</span><strong>{item.latencyMin} мин</strong></div>
+                            <div><span>Бодрствование</span><strong>{item.awakeMin} мин</strong></div>
+                          </div>
+                          {item.note && <p className="session-note">{item.note}</p>}
+                        </details>
+                      </div>
                       <div className="row-actions"><button className="icon-button" type="button" onClick={() => editSession(item)} aria-label="Изменить запись">↗</button><button className="icon-button" type="button" onClick={() => deleteSession(item)} aria-label="Удалить запись">×</button></div>
                     </article>)}</div>}
                 </>}
