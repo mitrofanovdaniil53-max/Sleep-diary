@@ -114,7 +114,7 @@ export function App() {
       if (diaryKindFilter !== 'all' && item.kind !== diaryKindFilter) return false;
       if (!query) return true;
       const searchable = [
-        item.date, item.startTime, item.endTime, item.note,
+        item.date, dateLabel(item.date, { day: 'numeric', month: 'long', year: 'numeric' }), dateLabel(item.date, { day: '2-digit', month: '2-digit', year: 'numeric' }), item.startTime, item.endTime, item.note,
         item.kind === 'night' ? 'ночной ночной сон' : 'дневной дневной сон',
         item.quality === null ? '' : String(item.quality),
         item.rested === null ? '' : String(item.rested),
